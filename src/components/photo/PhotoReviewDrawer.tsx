@@ -1,0 +1,95 @@
+import { useState } from "react";
+import { Alert, App, Button, Drawer, Flex, Input } from "antd";
+import { CheckOutlined, CloseOutlined, UndoOutlined } from "@ant-design/icons";
+import PhotoDetails from "./PhotoDetails";
+import { StatusTag } from "../common/Tags";
+import { useAppDispatch, useAppSelector } from "../../app/hooks";
+import { reviewPhoto } from "../../app/slices/adminSlice";
+import { formatDateTime, formatFileSize } from "../../utils/format";
+import type { AdminPhoto, PhotoStatus } from "../../services/types";
+
+interface PhotoReviewDrawerProps {
+  photo: AdminPhoto | null;
+  open: boolean;
+  onClose: () => void;
+  /** Called after a successful review so the parent can refresh lists/stats. */
+  onReviewed?: (photo: AdminPhoto) => void;
+}
+
+/** Admin photo detail + Select / Reject actions. Used on Photos and User Detail pages. */
+const PhotoReviewDrawer = ({ photo, open, onClose, onReviewed }: PhotoReviewDrawerProps) => {
+  const { message } = App.useApp();
+  const dispatch = useAppDispatch();
+  const saving = useAppSelector((s) => s.admin.saving);
+  const locked = useAppSelector((s) => s.admin.settings?.juryEvaluationOpen ?? false);
+  const [notes, setNotes] = useState(photo?.reviewNotes ?? "");
+  const [notesFor, setNotesFor] = useState(photo);
+
+  // Reset the notes box when a different photo is opened (adjust-state-during-render pattern).
+  if (photo !== notesFor) {
+    setNotesFor(photo);
+    setNotes(photo?.reviewNotes ?? "");
+  }
+
+  const review = async (status: PhotoStatus) => {
+    if (!photo) return;
+    try {
+      const updated = await dispatch(reviewPhoto({ id: photo.id, body: { status, notes: notes.trim() || undefined } })).unwrap();
+      message.success(`Photo marked as ${status}`);
+      onReviewed?.(updated);
+    } catch (err) {
+      message.error(String(err));
+    }
+  };
+
+  return (
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={photo?.title}
+      size={640}
+      destroyOnHidden
+      extra={photo && <StatusTag status={photo.status} />}
+      footer={
+        photo && (
+          <Flex gap={8} justify="flex-end" wrap>
+            <Button icon={<UndoOutlined />} disabled={locked || photo.status === "Pending"} loading={saving} onClick={() => review("Pending")}>
+              Reset to Pending
+            </Button>
+            <Button danger icon={<CloseOutlined />} disabled={locked || photo.status === "Rejected"} loading={saving} onClick={() => review("Rejected")}>
+              Reject
+            </Button>
+            <Button type="primary" icon={<CheckOutlined />} disabled={locked || photo.status === "Selected"} loading={saving} onClick={() => review("Selected")}>
+              Select
+            </Button>
+          </Flex>
+        )
+      }
+    >
+      {photo && (
+        <Flex vertical gap={16}>
+          {locked && <Alert type="warning" showIcon title="Selection is locked because jury evaluation has started." />}
+          <PhotoDetails
+            photo={photo}
+            extraItems={[
+              { key: "photographer", label: "Photographer", children: `${photo.photographerName} (${photo.photographerEmail})` },
+              { key: "file", label: "File", children: `${photo.originalFileName} · ${formatFileSize(photo.fileSizeBytes)}` },
+              { key: "uploaded", label: "Uploaded", children: formatDateTime(photo.createdAt) },
+              { key: "reviewed", label: "Reviewed", children: formatDateTime(photo.reviewedAt) },
+            ]}
+          />
+          <Input.TextArea
+            rows={2}
+            maxLength={500}
+            placeholder="Review notes (optional)"
+            value={notes}
+            disabled={locked}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </Flex>
+      )}
+    </Drawer>
+  );
+};
+
+export default PhotoReviewDrawer;

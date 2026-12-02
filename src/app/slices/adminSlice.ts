@@ -1,0 +1,179 @@
+import { createSlice } from "@reduxjs/toolkit";
+import { createApiThunk } from "../createAppAsyncThunk";
+import { isLogout } from "../sessionActions";
+import { adminService } from "../../services/adminService";
+import type {
+  AdminDashboard,
+  AdminPhoto,
+  AdminUser,
+  AdminUserDetail,
+  BulkReviewRequest,
+  ContestSettings,
+  CreateStaffRequest,
+  PagedResult,
+  PhotoFilter,
+  PhotoTheme,
+  ReviewPhotoRequest,
+  UpdateContestSettingsRequest,
+  UserFilter,
+} from "../../services/types";
+
+interface AdminState {
+  dashboard: AdminDashboard | null;
+  users: PagedResult<AdminUser> | null;
+  userDetail: AdminUserDetail | null;
+  photos: PagedResult<AdminPhoto> | null;
+  settings: ContestSettings | null;
+  loading: { dashboard: boolean; users: boolean; userDetail: boolean; photos: boolean; settings: boolean };
+  saving: boolean;
+}
+
+const initialState: AdminState = {
+  dashboard: null,
+  users: null,
+  userDetail: null,
+  photos: null,
+  settings: null,
+  loading: { dashboard: false, users: false, userDetail: false, photos: false, settings: false },
+  saving: false,
+};
+
+// ── Thunks ─────────────────────────────────────────────
+export const fetchAdminDashboard = createApiThunk("admin/dashboard", () => adminService.getDashboard());
+export const fetchUsers = createApiThunk("admin/users", (filter: UserFilter) => adminService.getUsers(filter));
+export const fetchUserDetail = createApiThunk("admin/userDetail", (id: string) => adminService.getUserDetail(id));
+export const setUserActive = createApiThunk(
+  "admin/setUserActive",
+  async ({ id, isActive }: { id: string; isActive: boolean }) => {
+    await adminService.setUserActive(id, isActive);
+    return { id, isActive };
+  }
+);
+export const createStaff = createApiThunk("admin/createStaff", (body: CreateStaffRequest) => adminService.createStaff(body));
+
+export const fetchAdminPhotos = createApiThunk("admin/photos", (filter: PhotoFilter) => adminService.getPhotos(filter));
+export const reviewPhoto = createApiThunk(
+  "admin/reviewPhoto",
+  ({ id, body }: { id: string; body: ReviewPhotoRequest }) => adminService.reviewPhoto(id, body)
+);
+export const bulkReviewPhotos = createApiThunk("admin/bulkReview", (body: BulkReviewRequest) => adminService.bulkReview(body));
+export const finalizeSelection = createApiThunk("admin/finalizeSelection", (theme: PhotoTheme | undefined) =>
+  adminService.finalizeSelection(theme)
+);
+
+export const fetchSettings = createApiThunk("admin/settings", () => adminService.getSettings());
+export const updateSettings = createApiThunk("admin/updateSettings", (body: UpdateContestSettingsRequest) =>
+  adminService.updateSettings(body)
+);
+export const openJuryEvaluation = createApiThunk("admin/openJuryEvaluation", () => adminService.openJuryEvaluation());
+
+// ── Slice ──────────────────────────────────────────────
+const adminSlice = createSlice({
+  name: "admin",
+  initialState,
+  reducers: {
+    clearUserDetail(state) {
+      state.userDetail = null;
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchAdminDashboard.pending, (s) => {
+        s.loading.dashboard = true;
+      })
+      .addCase(fetchAdminDashboard.fulfilled, (s, a) => {
+        s.loading.dashboard = false;
+        s.dashboard = a.payload;
+        s.settings = a.payload.settings;
+      })
+      .addCase(fetchAdminDashboard.rejected, (s) => {
+        s.loading.dashboard = false;
+      })
+
+      .addCase(fetchUsers.pending, (s) => {
+        s.loading.users = true;
+      })
+      .addCase(fetchUsers.fulfilled, (s, a) => {
+        s.loading.users = false;
+        s.users = a.payload;
+      })
+      .addCase(fetchUsers.rejected, (s) => {
+        s.loading.users = false;
+      })
+
+      .addCase(fetchUserDetail.pending, (s) => {
+        s.loading.userDetail = true;
+      })
+      .addCase(fetchUserDetail.fulfilled, (s, a) => {
+        s.loading.userDetail = false;
+        s.userDetail = a.payload;
+      })
+      .addCase(fetchUserDetail.rejected, (s) => {
+        s.loading.userDetail = false;
+      })
+
+      .addCase(setUserActive.fulfilled, (s, a) => {
+        const u = s.users?.items.find((x) => x.id === a.payload.id);
+        if (u) u.isActive = a.payload.isActive;
+        if (s.userDetail?.user.id === a.payload.id) s.userDetail.user.isActive = a.payload.isActive;
+      })
+
+      .addCase(fetchAdminPhotos.pending, (s) => {
+        s.loading.photos = true;
+      })
+      .addCase(fetchAdminPhotos.fulfilled, (s, a) => {
+        s.loading.photos = false;
+        s.photos = a.payload;
+      })
+      .addCase(fetchAdminPhotos.rejected, (s) => {
+        s.loading.photos = false;
+      })
+
+      .addCase(reviewPhoto.fulfilled, (s, a) => {
+        if (s.photos) s.photos.items = s.photos.items.map((p) => (p.id === a.payload.id ? a.payload : p));
+        if (s.userDetail)
+          s.userDetail.photos = s.userDetail.photos.map((p) => (p.id === a.payload.id ? a.payload : p));
+      })
+
+      .addCase(fetchSettings.pending, (s) => {
+        s.loading.settings = true;
+      })
+      .addCase(fetchSettings.fulfilled, (s, a) => {
+        s.loading.settings = false;
+        s.settings = a.payload;
+      })
+      .addCase(fetchSettings.rejected, (s) => {
+        s.loading.settings = false;
+      })
+      .addCase(updateSettings.fulfilled, (s, a) => {
+        s.settings = a.payload;
+      })
+      .addCase(openJuryEvaluation.fulfilled, (s, a) => {
+        s.settings = a.payload;
+      })
+
+      // Generic "saving" flag for all mutations
+      .addMatcher(
+        (a) =>
+          [setUserActive, createStaff, reviewPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
+            (t) => t.pending.match(a)
+          ),
+        (s) => {
+          s.saving = true;
+        }
+      )
+      .addMatcher(
+        (a) =>
+          [setUserActive, createStaff, reviewPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
+            (t) => t.fulfilled.match(a) || t.rejected.match(a)
+          ),
+        (s) => {
+          s.saving = false;
+        }
+      )
+      .addMatcher(isLogout, () => initialState);
+  },
+});
+
+export const { clearUserDetail } = adminSlice.actions;
+export default adminSlice.reducer;
