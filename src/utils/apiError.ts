@@ -29,3 +29,14 @@ export const getErrorMessage = (error: unknown, fallback = "Something went wrong
   if (typeof error === "string") return error;
   return fallback;
 };
+
+/** True when a cached request was skipped (still fresh or already loading) — not an error. */
+export const isSkippedRequest = (error: unknown): boolean =>
+  typeof error === "object" && error !== null && (error as { name?: unknown }).name === "ConditionError";
+
+/** `.catch(showApiError(message))` — shows the error toast, ignoring skipped (cached) requests. */
+export const showApiError =
+  (messageApi: { error: (content: string) => unknown }) =>
+  (error: unknown): void => {
+    if (!isSkippedRequest(error)) messageApi.error(String(error));
+  };

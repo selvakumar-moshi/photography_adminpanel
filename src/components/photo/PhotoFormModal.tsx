@@ -1,5 +1,6 @@
 import { Modal } from "antd";
 import PhotoForm from "./PhotoForm";
+import { normalizeCountryName } from "../../utils/countries";
 import type { Photo, PhotoFormValues } from "../../services/types";
 
 interface PhotoFormModalProps {
@@ -18,7 +19,9 @@ const PhotoFormModal = ({ open, photo, submitting, onSubmit, onClose }: PhotoFor
     footer={null}
     onCancel={onClose}
     destroyOnHidden
-    width={720}
+    centered
+    width={760}
+    className="form-modal"
   >
     <PhotoForm
       mode={photo ? "edit" : "create"}
@@ -29,7 +32,7 @@ const PhotoFormModal = ({ open, photo, submitting, onSubmit, onClose }: PhotoFor
               theme: photo.theme,
               title: photo.title,
               description: photo.description,
-              country: photo.country,
+              country: normalizeCountryName(photo.country),
               location: photo.location,
               hasAward: photo.hasAward,
               awardDetails: photo.awardDetails ?? undefined,

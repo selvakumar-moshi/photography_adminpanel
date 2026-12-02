@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { createApiThunk } from "../createAppAsyncThunk";
+import { createApiThunk, createCachedApiThunk } from "../createAppAsyncThunk";
 import { isLogout } from "../sessionActions";
 import { adminService } from "../../services/adminService";
 import type {
@@ -39,9 +39,9 @@ const initialState: AdminState = {
 };
 
 // ── Thunks ─────────────────────────────────────────────
-export const fetchAdminDashboard = createApiThunk("admin/dashboard", () => adminService.getDashboard());
-export const fetchUsers = createApiThunk("admin/users", (filter: UserFilter) => adminService.getUsers(filter));
-export const fetchUserDetail = createApiThunk("admin/userDetail", (id: string) => adminService.getUserDetail(id));
+export const fetchAdminDashboard = createCachedApiThunk("admin/dashboard", () => adminService.getDashboard());
+export const fetchUsers = createCachedApiThunk("admin/users", (filter: UserFilter) => adminService.getUsers(filter));
+export const fetchUserDetail = createCachedApiThunk("admin/userDetail", (id: string) => adminService.getUserDetail(id));
 export const setUserActive = createApiThunk(
   "admin/setUserActive",
   async ({ id, isActive }: { id: string; isActive: boolean }) => {
@@ -51,7 +51,7 @@ export const setUserActive = createApiThunk(
 );
 export const createStaff = createApiThunk("admin/createStaff", (body: CreateStaffRequest) => adminService.createStaff(body));
 
-export const fetchAdminPhotos = createApiThunk("admin/photos", (filter: PhotoFilter) => adminService.getPhotos(filter));
+export const fetchAdminPhotos = createCachedApiThunk("admin/photos", (filter: PhotoFilter) => adminService.getPhotos(filter));
 export const reviewPhoto = createApiThunk(
   "admin/reviewPhoto",
   ({ id, body }: { id: string; body: ReviewPhotoRequest }) => adminService.reviewPhoto(id, body)
@@ -61,7 +61,7 @@ export const finalizeSelection = createApiThunk("admin/finalizeSelection", (them
   adminService.finalizeSelection(theme)
 );
 
-export const fetchSettings = createApiThunk("admin/settings", () => adminService.getSettings());
+export const fetchSettings = createCachedApiThunk("admin/settings", () => adminService.getSettings());
 export const updateSettings = createApiThunk("admin/updateSettings", (body: UpdateContestSettingsRequest) =>
   adminService.updateSettings(body)
 );

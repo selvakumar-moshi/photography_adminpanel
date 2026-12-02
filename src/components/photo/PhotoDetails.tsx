@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { Descriptions, Flex, Image } from "antd";
-import { AwardTag, ThemeTag } from "../common/Tags";
+import { Image } from "antd";
+import { CrownFilled, EnvironmentOutlined } from "@ant-design/icons";
+import { ThemeTag } from "../common/Tags";
 import type { PhotoTheme } from "../../services/types";
 
 export interface PhotoDetailsData {
@@ -16,38 +17,53 @@ export interface PhotoDetailsData {
 
 interface PhotoDetailsProps {
   photo: PhotoDetailsData;
-  /** Extra Descriptions rows (e.g. photographer, status) appended after the standard ones. */
+  /** Extra label/value rows (e.g. photographer, status) appended after the standard ones. */
   extraItems?: { key: string; label: string; children: ReactNode }[];
+  /** "stacked" = image on top (drawers); "split" = image left, details right (wide modals). */
+  layout?: "stacked" | "split";
+  /** Content rendered below the details column (e.g. scoring form). */
+  children?: ReactNode;
 }
 
-/** Large image + description list. Used in admin review drawer and jury scoring modal. */
-const PhotoDetails = ({ photo, extraItems = [] }: PhotoDetailsProps) => (
-  <Flex vertical gap={16}>
-    <Image src={photo.imageUrl} alt={photo.title} style={{ maxHeight: 420, objectFit: "contain", width: "100%" }} />
-    <Descriptions
-      column={1}
-      size="small"
-      bordered
-      items={[
-        { key: "title", label: "Title", children: photo.title },
-        { key: "theme", label: "Theme", children: <ThemeTag theme={photo.theme} /> },
-        { key: "description", label: "Description", children: photo.description },
-        { key: "location", label: "Location", children: `${photo.location}, ${photo.country}` },
-        {
-          key: "award",
-          label: "Award",
-          children: photo.hasAward ? (
-            <>
-              <AwardTag hasAward /> {photo.awardDetails}
-            </>
-          ) : (
-            "No"
-          ),
-        },
-        ...extraItems,
-      ]}
-    />
-  </Flex>
+/** Large image on a dark mat plus an editorial caption. Used in the admin review drawer and jury scoring. */
+const PhotoDetails = ({ photo, extraItems = [], layout = "stacked", children }: PhotoDetailsProps) => (
+  <div className={`photo-details photo-details-${layout}`}>
+    <div className="photo-details-mat">
+      <Image src={photo.imageUrl} alt={photo.title} />
+    </div>
+
+    <div className="photo-details-info">
+      <ThemeTag theme={photo.theme} />
+      <h3 className="photo-details-title">{photo.title}</h3>
+      <div className="photo-details-place">
+        <EnvironmentOutlined /> {photo.location}, {photo.country}
+      </div>
+      <p className="photo-details-desc">{photo.description}</p>
+
+      {photo.hasAward && (
+        <div className="photo-details-award">
+          <CrownFilled />
+          <div>
+            <strong>Previously awarded</strong>
+            {photo.awardDetails && <span>{photo.awardDetails}</span>}
+          </div>
+        </div>
+      )}
+
+      {extraItems.length > 0 && (
+        <dl className="meta-list">
+          {extraItems.map((i) => (
+            <div key={i.key} className="meta-row">
+              <dt>{i.label}</dt>
+              <dd>{i.children}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {children}
+    </div>
+  </div>
 );
 
 export default PhotoDetails;

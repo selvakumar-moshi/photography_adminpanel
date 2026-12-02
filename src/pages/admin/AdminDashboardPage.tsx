@@ -1,24 +1,94 @@
 import { useCallback, useEffect } from "react";
-import { Alert, App, Button, Card, Col, Descriptions, Popconfirm, Row, Table, Tag } from "antd";
-import { CheckCircleOutlined, CloseCircleOutlined, FileImageOutlined, HourglassOutlined, PlayCircleOutlined, ReloadOutlined, TeamOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Card, Col, Popconfirm, Row, Skeleton, Steps, Tooltip } from "antd";
+import {
+  ArrowRightOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  FileImageOutlined,
+  HourglassOutlined,
+  PlayCircleOutlined,
+  ReloadOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
+import { useNavigate } from "react-router-dom";
 import PageHeader from "../../components/common/PageHeader";
 import StatCard from "../../components/common/StatCard";
-import { ThemeTag } from "../../components/common/Tags";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchAdminDashboard, openJuryEvaluation } from "../../app/slices/adminSlice";
+import { STATUS_COLORS, THEME_COLORS, THEME_DESCRIPTIONS, THEME_LABELS } from "../../constants/app";
+import { ROUTES } from "../../constants/routes";
 import { formatDateTime } from "../../utils/format";
-import type { ThemeStats } from "../../services/types";
+import type { ContestSettings, ThemeStats } from "../../services/types";
+import { showApiError } from "../../utils/apiError";
+
+const pct = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
+
+/** Index of the active phase: 0 submissions, 1 curation, 2 jury, 3 results. */
+const currentPhase = (s: ContestSettings) =>
+  s.resultsPublished ? 3 : s.juryEvaluationOpen ? 2 : s.submissionWindowOpenNow ? 0 : 1;
+
+const ThemeCard = ({ stats }: { stats: ThemeStats }) => {
+  const color = THEME_COLORS[stats.theme];
+  const total = stats.totalSubmissions;
+  const segments = [
+    { key: "Selected", value: stats.selected, color: STATUS_COLORS.Selected },
+    { key: "Pending", value: stats.pending, color: "var(--border-strong)" },
+    { key: "Rejected", value: stats.rejected, color: STATUS_COLORS.Rejected },
+  ];
+  return (
+    <Card className="theme-card" variant="borderless" style={{ ["--accent" as string]: color }}>
+      <div className="theme-card-head">
+        <div>
+          <div className="theme-card-name">{THEME_LABELS[stats.theme]}</div>
+          <div className="theme-card-desc">{THEME_DESCRIPTIONS[stats.theme]}</div>
+        </div>
+        <div className="theme-card-total">
+          {total}
+          <span>entries</span>
+        </div>
+      </div>
+
+      <div className="stacked-bar" role="img" aria-label={segments.map((s) => `${s.key} ${s.value}`).join(", ")}>
+        {total === 0 ? (
+          <span style={{ flex: 1, background: "var(--surface-3)" }} />
+        ) : (
+          segments.map((s) => s.value > 0 && <span key={s.key} style={{ flex: s.value, background: s.color }} />)
+        )}
+      </div>
+
+      <div className="theme-card-legend">
+        {segments.map((s) => (
+          <div key={s.key}>
+            <span className="legend-dot" style={{ background: s.color }} />
+            <span className="legend-label">{s.key}</span>
+            <strong>{s.value}</strong>
+          </div>
+        ))}
+      </div>
+
+      {stats.selectionLimit != null && (
+        <div className="theme-card-limit">
+          Selection limit <strong>{stats.selected}</strong> / {stats.selectionLimit}
+          {stats.selected > stats.selectionLimit && <span className="over-limit"> · over limit</span>}
+        </div>
+      )}
+    </Card>
+  );
+};
 
 const AdminDashboardPage = () => {
   const { message } = App.useApp();
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const dashboard = useAppSelector((s) => s.admin.dashboard);
   const loading = useAppSelector((s) => s.admin.loading.dashboard);
   const saving = useAppSelector((s) => s.admin.saving);
+  const firstName = useAppSelector((s) => s.auth.user?.fullName?.split(" ")[0]);
   const settings = dashboard?.settings;
+  const initial = loading && !dashboard;
 
   const load = useCallback(() => {
-    dispatch(fetchAdminDashboard()).unwrap().catch((e) => message.error(String(e)));
+    dispatch(fetchAdminDashboard()).unwrap().catch(showApiError(message));
   }, [dispatch, message]);
 
   useEffect(load, [load]);
@@ -26,94 +96,153 @@ const AdminDashboardPage = () => {
   const handleOpenJury = async () => {
     try {
       await dispatch(openJuryEvaluation()).unwrap();
-      message.success("Jury evaluation opened. Pending photos were marked Rejected.");
+      message.success("Jury evaluation opened. Pending photographs were marked Rejected.");
       load();
     } catch (err) {
       message.error(String(err));
     }
   };
 
+  const total = dashboard?.totalSubmissions ?? 0;
+  const phase = settings ? currentPhase(settings) : 0;
+
   return (
     <>
       <PageHeader
-        title="Admin Dashboard"
-        subtitle="Submissions, selection and contest workflow"
-        extra={<Button icon={<ReloadOutlined />} onClick={load} loading={loading}>Refresh</Button>}
+        eyebrow="Contest Office"
+        title={firstName ? `Welcome back, ${firstName}` : "Contest overview"}
+        subtitle="Live view of entries, curation and judging across all categories."
+        extra={
+          <>
+            <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
+              Refresh
+            </Button>
+            <Button type="primary" onClick={() => navigate(ROUTES.adminPhotos)}>
+              Review entries <ArrowRightOutlined />
+            </Button>
+          </>
+        }
       />
 
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={12} lg={4}><StatCard title="Participants" value={dashboard?.totalParticipants ?? 0} icon={<TeamOutlined />} loading={loading && !dashboard} /></Col>
-        <Col xs={12} lg={5}><StatCard title="Total Submissions" value={dashboard?.totalSubmissions ?? 0} icon={<FileImageOutlined />} loading={loading && !dashboard} /></Col>
-        <Col xs={12} lg={5}><StatCard title="Total Selected" value={dashboard?.totalSelected ?? 0} icon={<CheckCircleOutlined />} color="#389e0d" loading={loading && !dashboard} /></Col>
-        <Col xs={12} lg={5}><StatCard title="Total Rejected" value={dashboard?.totalRejected ?? 0} icon={<CloseCircleOutlined />} color="#cf1322" loading={loading && !dashboard} /></Col>
-        <Col xs={24} lg={5}><StatCard title="Pending Review" value={dashboard?.totalPending ?? 0} icon={<HourglassOutlined />} loading={loading && !dashboard} /></Col>
+      <Row gutter={[20, 20]} className="section">
+        <Col xs={12} md={8} xl={5}>
+          <StatCard title="Participants" value={dashboard?.totalParticipants ?? 0} icon={<TeamOutlined />} loading={initial} footer="Registered photographers" />
+        </Col>
+        <Col xs={12} md={8} xl={5}>
+          <StatCard title="Submissions" value={total} icon={<FileImageOutlined />} color="#9a7425" loading={initial} footer="Across all categories" />
+        </Col>
+        <Col xs={12} md={8} xl={5}>
+          <StatCard
+            title="Selected"
+            value={dashboard?.totalSelected ?? 0}
+            icon={<CheckCircleOutlined />}
+            color={STATUS_COLORS.Selected}
+            loading={initial}
+            footer={`${pct(dashboard?.totalSelected ?? 0, total)}% of submissions`}
+          />
+        </Col>
+        <Col xs={12} md={12} xl={4}>
+          <StatCard
+            title="Rejected"
+            value={dashboard?.totalRejected ?? 0}
+            icon={<CloseCircleOutlined />}
+            color={STATUS_COLORS.Rejected}
+            loading={initial}
+            footer={`${pct(dashboard?.totalRejected ?? 0, total)}% of submissions`}
+          />
+        </Col>
+        <Col xs={24} md={12} xl={5}>
+          <StatCard
+            title="Awaiting review"
+            value={dashboard?.totalPending ?? 0}
+            icon={<HourglassOutlined />}
+            color="#b7791f"
+            loading={initial}
+            footer={dashboard?.totalPending ? "Needs a curator decision" : "All entries reviewed"}
+          />
+        </Col>
       </Row>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={14}>
-          <Card title="Theme-wise Statistics">
-            <Table<ThemeStats>
-              rowKey="theme"
-              loading={loading}
-              dataSource={dashboard?.themes ?? []}
-              pagination={false}
-              size="middle"
-              scroll={{ x: true }}
-              columns={[
-                { title: "Theme", dataIndex: "theme", render: (t) => <ThemeTag theme={t} /> },
-                { title: "Submissions", dataIndex: "totalSubmissions" },
+      <Card className="section phase-card" variant="borderless" title="Contest timeline">
+        {!settings ? (
+          <Skeleton active paragraph={{ rows: 2 }} />
+        ) : (
+          <>
+            <Steps
+              current={phase}
+              status={phase === 3 ? "finish" : "process"}
+              responsive
+              items={[
                 {
-                  title: "Selected",
-                  dataIndex: "selected",
-                  render: (v, r) => (
-                    <>
-                      <Tag color="success">{v}</Tag>
-                      {r.selectionLimit != null && <span className="muted">/ {r.selectionLimit}</span>}
-                    </>
-                  ),
+                  title: "Submissions",
+                  description: settings.submissionWindowOpenNow
+                    ? `Open${settings.submissionDeadline ? ` · closes ${formatDateTime(settings.submissionDeadline)}` : ""}`
+                    : "Closed",
                 },
-                { title: "Rejected", dataIndex: "rejected", render: (v) => <Tag color="error">{v}</Tag> },
-                { title: "Pending", dataIndex: "pending" },
+                { title: "Curation", description: `${dashboard?.totalPending ?? 0} awaiting review` },
+                {
+                  title: "Jury evaluation",
+                  description: settings.juryEvaluationOpen ? `Opened ${formatDateTime(settings.juryEvaluationOpenedAt)}` : "Not started",
+                },
+                {
+                  title: "Results",
+                  description: settings.resultsPublished ? `Published ${formatDateTime(settings.resultsPublishedAt)}` : "Not published",
+                },
               ]}
             />
-          </Card>
-        </Col>
 
-        <Col xs={24} xl={10}>
-          <Card title="Contest Workflow">
-            {settings && (
-              <>
-                <Descriptions
-                  column={1}
-                  size="small"
-                  items={[
-                    { key: "sub", label: "Submissions", children: settings.submissionWindowOpenNow ? <Tag color="green">Open</Tag> : <Tag>Closed</Tag> },
-                    { key: "deadline", label: "Deadline", children: formatDateTime(settings.submissionDeadline) },
-                    { key: "jury", label: "Jury evaluation", children: settings.juryEvaluationOpen ? <Tag color="purple">Open since {formatDateTime(settings.juryEvaluationOpenedAt)}</Tag> : <Tag>Not started</Tag> },
-                    { key: "results", label: "Results", children: settings.resultsPublished ? <Tag color="gold">Published</Tag> : <Tag>Not published</Tag> },
-                  ]}
-                />
-                {!settings.juryEvaluationOpen ? (
-                  <>
-                    <Alert
-                      type="warning"
-                      showIcon
-                      style={{ margin: "16px 0" }}
-                      title="Opening jury evaluation closes submissions, marks all Pending photos as Rejected and locks the selection. This cannot be undone."
-                    />
-                    <Popconfirm title="Open jury evaluation now?" okText="Open" onConfirm={handleOpenJury}>
+            <div className="phase-action">
+              {!settings.juryEvaluationOpen ? (
+                <>
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title="Opening jury evaluation closes submissions, marks every Pending entry as Rejected and locks curation. This cannot be undone."
+                  />
+                  <Popconfirm
+                    title="Open jury evaluation now?"
+                    description="Pending entries will be rejected and curation locked."
+                    okText="Open evaluation"
+                    onConfirm={handleOpenJury}
+                  >
+                    <Tooltip title={!dashboard?.totalSelected ? "Select at least one photograph first" : undefined}>
                       <Button type="primary" icon={<PlayCircleOutlined />} loading={saving} disabled={!dashboard?.totalSelected}>
-                        Open Jury Evaluation
+                        Open jury evaluation
                       </Button>
-                    </Popconfirm>
-                  </>
-                ) : (
-                  <Alert type="info" showIcon style={{ marginTop: 16 }} title="Selected photos are now with the jury. Track progress on the Jury Evaluation page." />
-                )}
-              </>
-            )}
-          </Card>
-        </Col>
+                    </Tooltip>
+                  </Popconfirm>
+                </>
+              ) : (
+                <>
+                  <Alert type="info" showIcon title="Selected photographs are with the jury. Track scores and publish results from Jury Evaluation." />
+                  <Button onClick={() => navigate(ROUTES.adminEvaluation)}>
+                    Go to jury evaluation <ArrowRightOutlined />
+                  </Button>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </Card>
+
+      <div className="section-heading">
+        <h3>Categories</h3>
+        <span>Curation progress by theme</span>
+      </div>
+      <Row gutter={[20, 20]}>
+        {initial
+          ? [0, 1, 2].map((i) => (
+              <Col key={i} xs={24} md={12} xl={8}>
+                <Card variant="borderless" className="theme-card">
+                  <Skeleton active />
+                </Card>
+              </Col>
+            ))
+          : (dashboard?.themes ?? []).map((t) => (
+              <Col key={t.theme} xs={24} md={12} xl={8}>
+                <ThemeCard stats={t} />
+              </Col>
+            ))}
       </Row>
     </>
   );

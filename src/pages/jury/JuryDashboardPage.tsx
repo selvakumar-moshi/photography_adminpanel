@@ -1,15 +1,15 @@
 import { useCallback, useEffect } from "react";
-import { Alert, App, Button, Card, Col, Flex, Popconfirm, Progress, Row, Typography } from "antd";
-import { CheckCircleOutlined, LockOutlined, StarOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Card, Col, Popconfirm, Progress, Row, Tooltip } from "antd";
+import { ArrowRightOutlined, CheckCircleOutlined, LockOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../components/common/PageHeader";
-import StatCard from "../../components/common/StatCard";
 import FullPageLoader from "../../components/common/FullPageLoader";
-import { ThemeTag } from "../../components/common/Tags";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchJuryProgress, submitFinalEvaluation } from "../../app/slices/jurySlice";
+import { THEME_COLORS, THEME_LABELS } from "../../constants/app";
 import { ROUTES } from "../../constants/routes";
 import { formatDateTime } from "../../utils/format";
+import { showApiError } from "../../utils/apiError";
 
 const JuryDashboardPage = () => {
   const { message } = App.useApp();
@@ -18,9 +18,10 @@ const JuryDashboardPage = () => {
   const progress = useAppSelector((s) => s.jury.progress);
   const loading = useAppSelector((s) => s.jury.loading.progress);
   const saving = useAppSelector((s) => s.jury.saving);
+  const firstName = useAppSelector((s) => s.auth.user?.fullName?.split(" ")[0]);
 
   const load = useCallback(() => {
-    dispatch(fetchJuryProgress()).unwrap().catch((e) => message.error(String(e)));
+    dispatch(fetchJuryProgress()).unwrap().catch(showApiError(message));
   }, [dispatch, message]);
 
   useEffect(load, [load]);
@@ -42,68 +43,102 @@ const JuryDashboardPage = () => {
   return (
     <>
       <PageHeader
-        title={`Jury ${progress.juryNumber} — Evaluation Progress`}
-        subtitle={`Score each photograph from 0 to ${progress.maxScore}. Your scores are visible only to you and the admin.`}
-        extra={
-          <Button type="primary" icon={<StarOutlined />} disabled={!progress.evaluationOpen} onClick={() => navigate(ROUTES.juryEvaluate)}>
-            Evaluate Photos
-          </Button>
-        }
+        eyebrow={`Jury ${progress.juryNumber}`}
+        title={firstName ? `Welcome, ${firstName}` : "Jury room"}
+        subtitle={`Score each photograph from 0 to ${progress.maxScore}. Juries score independently — you never see other juries' scores.`}
       />
 
       {!progress.evaluationOpen && (
-        <Alert type="info" showIcon style={{ marginBottom: 16 }} title="Jury evaluation has not been opened by the admin yet." />
+        <Alert className="section-tight" type="info" showIcon title="Evaluation hasn't opened yet. The contest office will open it once curation is complete." />
       )}
       {progress.isFinalSubmitted && (
         <Alert
+          className="section-tight"
           type="success"
           showIcon
           icon={<LockOutlined />}
-          style={{ marginBottom: 16 }}
-          title={`Final evaluation submitted on ${formatDateTime(progress.finalSubmittedAt)}. Scores can no longer be changed.`}
+          title={`Final evaluation submitted on ${formatDateTime(progress.finalSubmittedAt)}. Thank you — your scores are locked.`}
         />
       )}
 
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={24} md={8}><StatCard title="Photos to evaluate" value={progress.totalPhotos} /></Col>
-        <Col xs={12} md={8}><StatCard title="Scored" value={progress.scoredPhotos} color="#389e0d" /></Col>
-        <Col xs={12} md={8}><StatCard title="Remaining" value={progress.remaining} color={progress.remaining ? "#d46b08" : undefined} /></Col>
+      <Row gutter={[20, 20]} className="section">
+        <Col xs={24} lg={10}>
+          <Card variant="borderless" className="jury-hero">
+            <Progress
+              type="circle"
+              size={168}
+              percent={percent}
+              strokeWidth={7}
+              strokeColor={{ "0%": "#e7c977", "100%": "#a9802f" }}
+              railColor="rgba(255,255,255,0.08)"
+              format={() => (
+                <span className="jury-hero-ring">
+                  <strong>{progress.scoredPhotos}</strong>
+                  <span>of {progress.totalPhotos}</span>
+                </span>
+              )}
+            />
+            <div className="jury-hero-text">
+              <div className="eyebrow eyebrow-accent">Your progress</div>
+              <h3>{progress.remaining ? `${progress.remaining} photograph${progress.remaining === 1 ? "" : "s"} to go` : "All photographs scored"}</h3>
+              <p>{progress.remaining ? "Pick up where you left off — unscored work is shown first." : "Review your scores, then submit your final evaluation."}</p>
+              <Button
+                type="primary"
+                size="large"
+                className="btn-gold-solid"
+                disabled={!progress.evaluationOpen}
+                onClick={() => navigate(ROUTES.juryEvaluate)}
+              >
+                {progress.remaining ? "Continue scoring" : "Review scores"} <ArrowRightOutlined />
+              </Button>
+            </div>
+          </Card>
+        </Col>
+
+        <Col xs={24} lg={14}>
+          <Card variant="borderless" title="By category" className="full-height">
+            <div className="category-progress">
+              {progress.themes.map((t) => {
+                const p = t.totalPhotos ? Math.round((t.scoredPhotos / t.totalPhotos) * 100) : 0;
+                return (
+                  <div key={t.theme} className="category-progress-row">
+                    <div className="category-progress-label">
+                      <span className="legend-dot" style={{ background: THEME_COLORS[t.theme] }} />
+                      {THEME_LABELS[t.theme]}
+                    </div>
+                    <Progress percent={p} strokeColor={THEME_COLORS[t.theme]} showInfo={false} style={{ flex: 1, margin: 0 }} />
+                    <div className="category-progress-count">
+                      {t.scoredPhotos}/{t.totalPhotos}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </Col>
       </Row>
 
-      <Card title="Theme-wise progress" style={{ marginBottom: 24 }}>
-        <Flex vertical gap={16}>
-          <Progress percent={percent} status={percent === 100 ? "success" : "active"} />
-          {progress.themes.map((t) => (
-            <Flex key={t.theme} align="center" gap={12}>
-              <div style={{ width: 110 }}><ThemeTag theme={t.theme} /></div>
-              <Progress
-                style={{ flex: 1, margin: 0 }}
-                percent={t.totalPhotos ? Math.round((t.scoredPhotos / t.totalPhotos) * 100) : 0}
-                format={() => `${t.scoredPhotos}/${t.totalPhotos}`}
-              />
-            </Flex>
-          ))}
-        </Flex>
-      </Card>
-
       {!progress.isFinalSubmitted && progress.evaluationOpen && (
-        <Card>
-          <Flex justify="space-between" align="center" wrap gap={12}>
-            <Typography.Text>
-              Once you submit your final evaluation, <strong>you cannot change any score</strong>.
-            </Typography.Text>
-            <Popconfirm
-              title="Submit final evaluation?"
-              description="All your scores will be locked permanently."
-              okText="Submit"
-              onConfirm={submitFinal}
-              disabled={progress.remaining > 0}
-            >
-              <Button type="primary" danger icon={<CheckCircleOutlined />} disabled={progress.remaining > 0} loading={saving}>
-                Submit Final Evaluation
+        <Card variant="borderless" className="final-card">
+          <div>
+            <h3>Submit final evaluation</h3>
+            <p>
+              Once submitted, <strong>none of your scores can be changed</strong>. Available when every photograph is scored.
+            </p>
+          </div>
+          <Popconfirm
+            title="Submit final evaluation?"
+            description="All your scores will be locked permanently."
+            okText="Submit"
+            onConfirm={submitFinal}
+            disabled={progress.remaining > 0}
+          >
+            <Tooltip title={progress.remaining > 0 ? `${progress.remaining} photograph(s) still need a score` : undefined}>
+              <Button type="primary" icon={<CheckCircleOutlined />} disabled={progress.remaining > 0} loading={saving}>
+                Submit final evaluation
               </Button>
-            </Popconfirm>
-          </Flex>
+            </Tooltip>
+          </Popconfirm>
         </Card>
       )}
     </>

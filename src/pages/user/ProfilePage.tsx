@@ -4,9 +4,11 @@ import { MailOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import FullPageLoader from "../../components/common/FullPageLoader";
 import ProfileFormFields from "../../components/profile/ProfileFormFields";
+import { normalizeCountryName } from "../../utils/countries";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchProfile, updateProfile } from "../../app/slices/profileSlice";
 import type { UpdateProfileRequest } from "../../services/types";
+import { showApiError } from "../../utils/apiError";
 
 const ProfilePage = () => {
   const { message } = App.useApp();
@@ -15,11 +17,16 @@ const ProfilePage = () => {
   const { profile, loading, saving } = useAppSelector((s) => s.profile);
 
   useEffect(() => {
-    dispatch(fetchProfile()).unwrap().catch((e) => message.error(String(e)));
+    dispatch(fetchProfile()).unwrap().catch(showApiError(message));
   }, [dispatch, message]);
 
   useEffect(() => {
-    if (profile) form.setFieldsValue({ ...profile, photographyClub: profile.photographyClub ?? undefined } as never);
+    if (profile)
+      form.setFieldsValue({
+        ...profile,
+        country: normalizeCountryName(profile.country),
+        photographyClub: profile.photographyClub ?? undefined,
+      } as never);
   }, [profile, form]);
 
   const onFinish = async ({ email: _email, ...values }: UpdateProfileRequest & { email: string }) => {
@@ -36,8 +43,8 @@ const ProfilePage = () => {
 
   return (
     <>
-      <PageHeader title="My Profile" subtitle="Profile can be edited while the submission period is open" />
-      <Card style={{ maxWidth: 900 }}>
+      <PageHeader eyebrow="My Entry" title="Photographer profile" subtitle="Your name and country are shown in the published results if you win. Editable while submissions are open." />
+      <Card variant="borderless" className="form-card" style={{ maxWidth: 920 }}>
         <Form form={form} layout="vertical" onFinish={onFinish} scrollToFirstError>
           <ProfileFormFields />
           <Form.Item name="email" label="Email Address">

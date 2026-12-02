@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Col, Flex, Form, Image, Input, Radio, Row, Upload, type UploadFile } from "antd";
 import { InboxOutlined } from "@ant-design/icons";
 import ThemeSelect from "../common/ThemeSelect";
+import CountrySelect from "../common/CountrySelect";
 import { UPLOAD_RULES } from "../../constants/app";
 import { validateImageFile } from "../../utils/fileValidation";
 import type { PhotoFormValues } from "../../services/types";
@@ -105,8 +106,8 @@ const PhotoForm = ({ mode, initialValues, currentImageUrl, submitting, submitTex
           </Form.Item>
         </Col>
         <Col xs={24} md={12}>
-          <Form.Item name="country" label="Country" rules={[{ required: true, whitespace: true, max: 100 }]}>
-            <Input maxLength={100} />
+          <Form.Item name="country" label="Country" rules={[{ required: true, message: "Select the country where it was taken" }]}>
+            <CountrySelect />
           </Form.Item>
         </Col>
         <Col xs={24} md={12}>
@@ -141,7 +142,8 @@ const PhotoForm = ({ mode, initialValues, currentImageUrl, submitting, submitTex
         <Alert type="info" showIcon title="Photos can only be edited while the submission period is open and before admin review." style={{ marginBottom: 16 }} />
       )}
 
-      <Flex justify="flex-end" gap={8}>
+      {/* Sticky so the actions stay visible while the modal body scrolls */}
+      <Flex justify="flex-end" gap={8} className="form-actions">
         {onCancel && <Button onClick={onCancel}>Cancel</Button>}
         <Button type="primary" htmlType="submit" loading={submitting}>
           {submitText ?? (mode === "create" ? "Upload Photo" : "Save Changes")}

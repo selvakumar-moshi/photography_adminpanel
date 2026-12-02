@@ -1,6 +1,7 @@
 import type { Gender, PhotoStatus, PhotoTheme, UserRole } from "../services/types";
 
 export const APP_NAME = "Photography Contest";
+export const APP_TAGLINE = "International Photography Awards";
 
 export const ROLES = {
   User: "User",
@@ -16,16 +17,23 @@ export const THEME_LABELS: Record<PhotoTheme, string> = {
   AerialView: "Aerial View",
 };
 
+/** Category accent colours (muted, photographic tones). */
 export const THEME_COLORS: Record<PhotoTheme, string> = {
-  Nature: "green",
-  Wildlife: "orange",
-  AerialView: "geekblue",
+  Nature: "#2f7d5b",
+  Wildlife: "#b5652b",
+  AerialView: "#2f6690",
+};
+
+export const THEME_DESCRIPTIONS: Record<PhotoTheme, string> = {
+  Nature: "Landscapes, flora and the natural world",
+  Wildlife: "Animals in their natural habitat",
+  AerialView: "The world seen from above",
 };
 
 export const STATUS_COLORS: Record<PhotoStatus, string> = {
-  Pending: "default",
-  Selected: "success",
-  Rejected: "error",
+  Pending: "#8a8577",
+  Selected: "#2f7d5b",
+  Rejected: "#b42318",
 };
 
 export const GENDER_OPTIONS: { label: string; value: Gender }[] = [
@@ -35,7 +43,6 @@ export const GENDER_OPTIONS: { label: string; value: Gender }[] = [
   { label: "Prefer not to say", value: "PreferNotToSay" },
 ];
 
-export const ISD_CODES = ["+91", "+1", "+44", "+61", "+65", "+971", "+94", "+977", "+880", "+60", "+81", "+49", "+33"];
 
 /** Must match backend PhotoUpload settings (MinFileSizeMB / MaxFileSizeMB). */
 export const UPLOAD_RULES = {

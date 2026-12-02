@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchSettings, updateSettings } from "../../app/slices/adminSlice";
 import { THEMES, THEME_LABELS } from "../../constants/app";
 import type { PhotoTheme } from "../../services/types";
+import { showApiError } from "../../utils/apiError";
 
 interface SettingsForm {
   submissionOpen: boolean;
@@ -25,7 +26,7 @@ const SettingsPage = () => {
   const saving = useAppSelector((s) => s.admin.saving);
 
   useEffect(() => {
-    dispatch(fetchSettings()).unwrap().catch((e) => message.error(String(e)));
+    dispatch(fetchSettings()).unwrap().catch(showApiError(message));
   }, [dispatch, message]);
 
   useEffect(() => {
@@ -64,8 +65,12 @@ const SettingsPage = () => {
 
   return (
     <>
-      <PageHeader title="Contest Settings" />
-      <Card style={{ maxWidth: 760 }}>
+      <PageHeader
+        eyebrow="Configuration"
+        title="Contest settings"
+        subtitle="Submission window, scoring scale, number of winners and per-category selection limits."
+      />
+      <Card variant="borderless" className="form-card" style={{ maxWidth: 820 }}>
         {settings?.juryEvaluationOpen && (
           <Alert type="info" showIcon style={{ marginBottom: 16 }} title="Jury evaluation is open; submissions stay closed and max score is locked once scoring starts." />
         )}

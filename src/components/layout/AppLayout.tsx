@@ -1,87 +1,155 @@
-import { useState } from "react";
-import { Avatar, Button, Dropdown, Flex, Layout, Menu, Tag, Typography, theme } from "antd";
-import { CameraOutlined, KeyOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined } from "@ant-design/icons";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Suspense, useMemo, useState } from "react";
+import { Button, Drawer, Dropdown } from "antd";
+import { CloseOutlined, DownOutlined, KeyOutlined, LogoutOutlined, MenuOutlined } from "@ant-design/icons";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import BrandMark from "../common/BrandMark";
+import FullPageLoader from "../common/FullPageLoader";
+import ThemeToggle from "../common/ThemeToggle";
+import UserAvatar from "../common/UserAvatar";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { logout } from "../../app/slices/authSlice";
-import { APP_NAME } from "../../constants/app";
+import { prefetchRoute } from "../../app/utils/routePages";
 import { MENU_BY_ROLE } from "../../constants/menu";
+import { ValidatePermission } from "../../utils/validatePermission";
 import { ROUTES } from "../../constants/routes";
+import type { UserProfile } from "../../services/types";
 
-const { Header, Sider, Content } = Layout;
+const roleLabel = (user: UserProfile | null) =>
+  user?.role === "Jury" && user.juryNumber ? `Jury member ${user.juryNumber}` : user?.role === "User" ? "Participant" : user?.role ?? "";
 
-/** Shell for all signed-in pages: role-based sidebar, header with user menu, routed content. */
+/**
+ * Signed-in shell: a slim glass top bar (brand · navigation · theme · account) over a centred,
+ * airy content column. Navigation collapses into a drawer below 992px.
+ */
 const AppLayout = () => {
-  const [collapsed, setCollapsed] = useState(false);
-  const { token } = theme.useToken();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
+  // Show only the sections this role may open (rules in utils/validatePermission.ts)
+  const items = useMemo(
+    () => (user ? MENU_BY_ROLE[user.role].filter((m) => ValidatePermission.canAccess(m.key, user)) : []),
+    [user]
+  );
 
-  const items = user ? MENU_BY_ROLE[user.role] : [];
-  // Highlight the longest menu key that prefixes the current path (e.g. /admin/users/123 → /admin/users)
-  const selectedKey =
-    items
-      .map((i) => i.key)
-      .filter((k) => location.pathname.startsWith(k))
-      .sort((a, b) => b.length - a.length)[0] ?? location.pathname;
+  // Close the mobile drawer whenever the route changes.
+  const [lastPath, setLastPath] = useState(location.pathname);
+  if (lastPath !== location.pathname) {
+    setLastPath(location.pathname);
+    if (drawerOpen) setDrawerOpen(false);
+  }
 
   const handleLogout = async () => {
     await dispatch(logout());
     navigate(ROUTES.login, { replace: true });
   };
 
-  return (
-    <Layout className="app-layout">
-      <Sider collapsible collapsed={collapsed} trigger={null} breakpoint="lg" onBreakpoint={setCollapsed} width={232}>
-        <Flex align="center" gap={10} className="app-brand">
-          <CameraOutlined />
-          {!collapsed && <span>{APP_NAME}</span>}
-        </Flex>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          items={items.map(({ key, label, icon }) => ({ type: "item" as const, key, label, icon }))}
-          onClick={({ key }) => navigate(key)}
-        />
-      </Sider>
+  const navLinks = (className: string) =>
+    items.map((i) => (
+      <NavLink
+        key={i.key}
+        to={i.key}
+        className={({ isActive }) => `${className}${isActive ? " is-active" : ""}`}
+        // Fetch only this page's code when the user is about to open it
+        onMouseEnter={() => prefetchRoute(i.key)}
+        onFocus={() => prefetchRoute(i.key)}
+        onTouchStart={() => prefetchRoute(i.key)}
+      >
+        <span className="nav-icon">{i.icon}</span>
+        <span>{i.label}</span>
+      </NavLink>
+    ));
 
-      <Layout>
-        <Header className="app-header" style={{ borderBottom: `1px solid ${token.colorBorderSecondary}` }}>
+  return (
+    <div className="app-layout">
+      <header className="topbar">
+        <div className="topbar-inner">
           <Button
             type="text"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed(!collapsed)}
-            aria-label="Toggle menu"
+            className="topbar-burger"
+            icon={<MenuOutlined />}
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open navigation"
           />
-          <Dropdown
-            menu={{
-              items: [
-                { key: "password", icon: <KeyOutlined />, label: "Change Password", onClick: () => navigate(ROUTES.changePassword) },
-                { type: "divider" },
-                { key: "logout", icon: <LogoutOutlined />, label: "Logout", danger: true, onClick: handleLogout },
-              ],
-            }}
-          >
-            <Flex align="center" gap={8} className="app-user">
-              <Avatar icon={<UserOutlined />} />
-              <Typography.Text strong className="app-user-name">
-                {user?.fullName}
-              </Typography.Text>
-              <Tag color={user?.role === "Admin" ? "red" : user?.role === "Jury" ? "purple" : "blue"}>
-                {user?.role === "Jury" && user.juryNumber ? `Jury ${user.juryNumber}` : user?.role}
-              </Tag>
-            </Flex>
-          </Dropdown>
-        </Header>
+          <NavLink to={items[0]?.key ?? "/"} className="topbar-brand" aria-label="Home">
+            <BrandMark size={34} tone="auto" />
+          </NavLink>
 
-        <Content className="app-content">
-          <Outlet />
-        </Content>
-      </Layout>
-    </Layout>
+          <nav className="topnav" aria-label="Main">
+            {navLinks("topnav-link")}
+          </nav>
+
+          <div className="topbar-actions">
+            <ThemeToggle />
+            <Dropdown
+              trigger={["click"]}
+              placement="bottomRight"
+              menu={{
+                items: [
+                  {
+                    key: "who",
+                    type: "group",
+                    label: (
+                      <div className="user-menu-head">
+                        <strong>{user?.fullName}</strong>
+                        <span>{user?.email}</span>
+                      </div>
+                    ),
+                  },
+                  { type: "divider" },
+                  { key: "password", icon: <KeyOutlined />, label: "Change password", onClick: () => navigate(ROUTES.changePassword) },
+                  { key: "logout", icon: <LogoutOutlined />, label: "Sign out", danger: true, onClick: handleLogout },
+                ],
+              }}
+            >
+              <button type="button" className="account-btn" aria-label="Account menu">
+                <UserAvatar name={user?.fullName} size={34} />
+                <span className="account-text">
+                  <span className="account-name">{user?.fullName}</span>
+                  <span className="account-role">{roleLabel(user)}</span>
+                </span>
+                <DownOutlined className="account-caret" />
+              </button>
+            </Dropdown>
+          </div>
+        </div>
+      </header>
+
+      <Drawer
+        open={drawerOpen}
+        placement="left"
+        size={300}
+        onClose={() => setDrawerOpen(false)}
+        closable={false}
+        className="nav-drawer"
+      >
+        <div className="nav-drawer-head">
+          <BrandMark size={34} tone="auto" />
+          <Button type="text" icon={<CloseOutlined />} onClick={() => setDrawerOpen(false)} aria-label="Close navigation" />
+        </div>
+        <nav className="drawer-nav" aria-label="Main">
+          {navLinks("drawer-link")}
+        </nav>
+        <div className="nav-drawer-foot">
+          <UserAvatar name={user?.fullName} size={36} />
+          <div className="account-text">
+            <span className="account-name">{user?.fullName}</span>
+            <span className="account-role">{roleLabel(user)}</span>
+          </div>
+          <Button type="text" icon={<LogoutOutlined />} onClick={handleLogout} aria-label="Sign out" />
+        </div>
+      </Drawer>
+
+      <main className="app-content">
+        {/* The shell stays put while a page chunk loads; only the page area shows the loader. */}
+        <Suspense fallback={<FullPageLoader />}>
+          <div key={location.pathname} className="page-enter">
+            <Outlet />
+          </div>
+        </Suspense>
+      </main>
+    </div>
   );
 };
 

@@ -1,25 +1,22 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { createAppAsyncThunk } from "../createAppAsyncThunk";
+import { createAppAsyncThunk, createCachedApiThunk } from "../createAppAsyncThunk";
 import { photoService } from "../../services/photoService";
 import { getErrorMessage } from "../../utils/apiError";
 import type { Photo, PhotoFormValues } from "../../services/types";
 import { isLogout } from "../sessionActions";
+import { fetchUserDashboard } from "./profileSlice";
 
 interface PhotoState {
   items: Photo[];
+  /** True once the participant's photos have been loaded (from /photos/mine or /dashboard). */
+  loaded: boolean;
   loading: boolean;
   saving: boolean;
 }
 
-const initialState: PhotoState = { items: [], loading: false, saving: false };
+const initialState: PhotoState = { items: [], loaded: false, loading: false, saving: false };
 
-export const fetchMyPhotos = createAppAsyncThunk("photos/fetchMine", async (_: void, { rejectWithValue }) => {
-  try {
-    return await photoService.getMyPhotos();
-  } catch (e) {
-    return rejectWithValue(getErrorMessage(e));
-  }
-});
+export const fetchMyPhotos = createCachedApiThunk("photos/fetchMine", () => photoService.getMyPhotos());
 
 export const uploadPhoto = createAppAsyncThunk("photos/upload", async (values: PhotoFormValues, { rejectWithValue }) => {
   try {
@@ -67,7 +64,13 @@ const photoSlice = createSlice({
       })
       .addCase(fetchMyPhotos.fulfilled, (s, a) => {
         s.loading = false;
+        s.loaded = true;
         s.items = a.payload;
+      })
+      // The dashboard payload already contains the photos — reuse it instead of a second request.
+      .addCase(fetchUserDashboard.fulfilled, (s, a) => {
+        s.loaded = true;
+        s.items = a.payload.photos;
       })
       .addCase(fetchMyPhotos.rejected, (s) => {
         s.loading = false;

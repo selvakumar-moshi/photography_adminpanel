@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { App, Button, Flex, Input, Select, Switch, Table, Tag } from "antd";
+import { App, Button, Flex, Input, Segmented, Select, Switch, Table } from "antd";
 import { EyeOutlined, UserAddOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../components/common/PageHeader";
+import UserAvatar from "../../components/common/UserAvatar";
+import { Pill } from "../../components/common/Tags";
 import CreateStaffModal from "./CreateStaffModal";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchUsers, setUserActive } from "../../app/slices/adminSlice";
@@ -10,6 +12,9 @@ import { DEFAULT_PAGE_SIZE } from "../../constants/app";
 import { adminUserDetailPath } from "../../constants/routes";
 import { formatDate } from "../../utils/format";
 import type { AdminUser, UserFilter, UserRole } from "../../services/types";
+import { showApiError } from "../../utils/apiError";
+
+const ROLE_COLORS: Record<UserRole, string> = { Admin: "#b98a37", Jury: "#6b4fa0", User: "#2f6690" };
 
 const UsersPage = () => {
   const { message } = App.useApp();
@@ -22,7 +27,7 @@ const UsersPage = () => {
   const [staffOpen, setStaffOpen] = useState(false);
 
   const load = useCallback(() => {
-    dispatch(fetchUsers(filter)).unwrap().catch((e) => message.error(String(e)));
+    dispatch(fetchUsers(filter)).unwrap().catch(showApiError(message));
   }, [dispatch, filter, message]);
 
   useEffect(load, [load]);
@@ -39,39 +44,47 @@ const UsersPage = () => {
   return (
     <>
       <PageHeader
-        title="Registered Users"
-        extra={<Button type="primary" icon={<UserAddOutlined />} onClick={() => setStaffOpen(true)}>Create Admin / Jury</Button>}
+        eyebrow="People"
+        title="Participants & staff"
+        subtitle="Photographers, jury members and administrators."
+        extra={<Button type="primary" icon={<UserAddOutlined />} onClick={() => setStaffOpen(true)}>Add admin or jury</Button>}
       />
 
-      <Flex gap={12} wrap style={{ marginBottom: 16 }}>
-        <Input.Search
-          allowClear
-          placeholder="Search name, email or mobile"
-          style={{ width: 300 }}
-          maxLength={100}
-          onSearch={(search) => setFilter((f) => ({ ...f, search, page: 1 }))}
+      <div className="toolbar">
+        <Segmented<UserRole | "All">
+          value={filter.role ?? "All"}
+          onChange={(v) => setFilter((f) => ({ ...f, role: v === "All" ? undefined : v, page: 1 }))}
+          options={[
+            { label: "Participants", value: "User" },
+            { label: "Jury", value: "Jury" },
+            { label: "Admins", value: "Admin" },
+            { label: "Everyone", value: "All" },
+          ]}
         />
-        <Select<UserRole | undefined>
-          allowClear
-          placeholder="Role"
-          style={{ width: 160 }}
-          value={filter.role}
-          options={[{ label: "Participants", value: "User" }, { label: "Jury", value: "Jury" }, { label: "Admin", value: "Admin" }]}
-          onChange={(role) => setFilter((f) => ({ ...f, role, page: 1 }))}
-        />
-        <Select<string | undefined>
-          allowClear
-          placeholder="Status"
-          style={{ width: 140 }}
-          options={[{ label: "Active", value: "true" }, { label: "Inactive", value: "false" }]}
-          onChange={(v?: string) =>
-            setFilter((f) => ({ ...f, isActive: v === undefined ? undefined : v === "true", page: 1 }))
-          }
-        />
-      </Flex>
+        <div className="toolbar-filters">
+          <Select<string | undefined>
+            allowClear
+            placeholder="Any status"
+            style={{ width: 140 }}
+            options={[{ label: "Active", value: "true" }, { label: "Inactive", value: "false" }]}
+            onChange={(v?: string) =>
+              setFilter((f) => ({ ...f, isActive: v === undefined ? undefined : v === "true", page: 1 }))
+            }
+          />
+          <Input.Search
+            allowClear
+            placeholder="Search name, email or mobile"
+            style={{ width: 280 }}
+            maxLength={100}
+            onSearch={(search) => setFilter((f) => ({ ...f, search, page: 1 }))}
+          />
+        </div>
+      </div>
 
       <Table<AdminUser>
+        className="data-table"
         rowKey="id"
+        onRow={(u) => ({ onDoubleClick: () => navigate(adminUserDetailPath(u.id)) })}
         loading={loading}
         dataSource={users?.items ?? []}
         scroll={{ x: 900 }}
@@ -84,14 +97,27 @@ const UsersPage = () => {
           onChange: (page, pageSize) => setFilter((f) => ({ ...f, page, pageSize })),
         }}
         columns={[
-          { title: "Name", dataIndex: "fullName" },
-          { title: "Email", dataIndex: "email" },
-          { title: "Mobile", render: (_, u) => (u.mobileNumber ? `${u.isdCode ?? ""} ${u.mobileNumber}` : "—") },
-          { title: "Country", dataIndex: "country", render: (v) => v ?? "—" },
+          {
+            title: "Name",
+            dataIndex: "fullName",
+            render: (n: string, u) => (
+              <Flex gap={12} align="center">
+                <UserAvatar name={n} size={36} />
+                <div>
+                  <div className="cell-title">{n}</div>
+                  <div className="cell-sub">{u.email}</div>
+                </div>
+              </Flex>
+            ),
+          },
+          { title: "Mobile", render: (_, u) => (u.mobileNumber ? `${u.isdCode ?? ""} ${u.mobileNumber}` : <span className="muted-text">—</span>) },
+          { title: "Country", dataIndex: "country", render: (v) => v ?? <span className="muted-text">—</span> },
           {
             title: "Role",
             dataIndex: "role",
-            render: (r: UserRole, u) => <Tag color={r === "Admin" ? "red" : r === "Jury" ? "purple" : "blue"}>{r === "Jury" ? `Jury ${u.juryNumber}` : r}</Tag>,
+            render: (r: UserRole, u) => (
+              <Pill color={ROLE_COLORS[r]}>{r === "Jury" ? `Jury ${u.juryNumber}` : r === "User" ? "Participant" : r}</Pill>
+            ),
           },
           { title: "Photos", dataIndex: "photoCount", align: "center" },
           { title: "Registered", dataIndex: "createdAt", render: formatDate },

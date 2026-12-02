@@ -32,13 +32,14 @@ const RegisterPage = () => {
 
   return (
     <div className="register-form">
-      <Typography.Title level={4} style={{ marginTop: 0 }}>
-        Create your account
-      </Typography.Title>
+      <div className="auth-heading">
+        <h2>Enter the competition</h2>
+        <p>Create your photographer profile. You&rsquo;ll upload your first photograph right after.</p>
+      </div>
       <Form<RegisterRequest>
         layout="vertical"
         onFinish={onFinish}
-        initialValues={{ isdCode: "+91", acceptTerms: false }}
+        initialValues={{ acceptTerms: false }}
         scrollToFirstError
       >
         <ProfileFormFields />
@@ -47,7 +48,7 @@ const RegisterPage = () => {
           <Input prefix={<MailOutlined />} autoComplete="email" maxLength={254} />
         </Form.Item>
 
-        <Divider titlePlacement="start">Account Information</Divider>
+        <Divider titlePlacement="start" className="form-section-divider">Account security</Divider>
         <PasswordFields />
 
         <Form.Item

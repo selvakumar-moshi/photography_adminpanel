@@ -46,21 +46,23 @@ const PhotoReviewDrawer = ({ photo, open, onClose, onReviewed }: PhotoReviewDraw
     <Drawer
       open={open}
       onClose={onClose}
-      title={photo?.title}
+      title={<span className="drawer-title">Curator review</span>}
       size={640}
       destroyOnHidden
+      className="review-drawer"
       extra={photo && <StatusTag status={photo.status} />}
       footer={
         photo && (
           <Flex gap={8} justify="flex-end" wrap>
+            <span className="drawer-hint">Decisions can be changed until jury evaluation opens.</span>
             <Button icon={<UndoOutlined />} disabled={locked || photo.status === "Pending"} loading={saving} onClick={() => review("Pending")}>
               Reset to Pending
             </Button>
             <Button danger icon={<CloseOutlined />} disabled={locked || photo.status === "Rejected"} loading={saving} onClick={() => review("Rejected")}>
               Reject
             </Button>
-            <Button type="primary" icon={<CheckOutlined />} disabled={locked || photo.status === "Selected"} loading={saving} onClick={() => review("Selected")}>
-              Select
+            <Button type="primary" className="btn-select" icon={<CheckOutlined />} disabled={locked || photo.status === "Selected"} loading={saving} onClick={() => review("Selected")}>
+              Select for jury
             </Button>
           </Flex>
         )
@@ -72,16 +74,17 @@ const PhotoReviewDrawer = ({ photo, open, onClose, onReviewed }: PhotoReviewDraw
           <PhotoDetails
             photo={photo}
             extraItems={[
-              { key: "photographer", label: "Photographer", children: `${photo.photographerName} (${photo.photographerEmail})` },
+              { key: "photographer", label: "Photographer", children: <>{photo.photographerName}<br /><span className="muted-text">{photo.photographerEmail}</span></> },
               { key: "file", label: "File", children: `${photo.originalFileName} · ${formatFileSize(photo.fileSizeBytes)}` },
               { key: "uploaded", label: "Uploaded", children: formatDateTime(photo.createdAt) },
               { key: "reviewed", label: "Reviewed", children: formatDateTime(photo.reviewedAt) },
             ]}
           />
           <Input.TextArea
-            rows={2}
+            rows={3}
             maxLength={500}
-            placeholder="Review notes (optional)"
+            showCount
+            placeholder="Curator notes (optional, internal)"
             value={notes}
             disabled={locked}
             onChange={(e) => setNotes(e.target.value)}

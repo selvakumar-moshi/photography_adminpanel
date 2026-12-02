@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Card, Flex, Image, Typography } from "antd";
-import { EnvironmentOutlined } from "@ant-design/icons";
+import { Image } from "antd";
+import { EnvironmentOutlined, ExpandOutlined } from "@ant-design/icons";
 import { AwardTag, ThemeTag } from "../common/Tags";
 import type { PhotoTheme } from "../../services/types";
 
@@ -15,42 +15,73 @@ export interface PhotoCardData {
 
 interface PhotoCardProps {
   photo: PhotoCardData;
-  /** Extra tags shown next to the theme (e.g. status, score). */
+  /** Extra pills shown under the title (e.g. status, lock). */
   tags?: ReactNode;
+  /** Overlay in the top-right corner of the image (score, status, checkbox). */
+  badge?: ReactNode;
+  /** Quick actions revealed over the bottom of the image on hover. */
+  overlayActions?: ReactNode;
+  /** Footer action buttons. */
   actions?: ReactNode[];
   children?: ReactNode;
+  /** When set, clicking the image calls this (e.g. open scoring) instead of the lightbox. */
+  onOpen?: () => void;
+  selected?: boolean;
 }
 
-/** Photo thumbnail card used in participant, admin and jury views. */
-const PhotoCard = ({ photo, tags, actions, children }: PhotoCardProps) => (
-  <Card
-    className="photo-card"
-    cover={
-      <Image
-        src={photo.imageUrl}
-        alt={photo.title}
-        height={200}
-        style={{ objectFit: "cover", width: "100%" }}
-        fallback="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200'><rect width='100%' height='100%' fill='%23f0f0f0'/></svg>"
-      />
-    }
-    actions={actions}
-  >
-    <Flex gap={4} wrap style={{ marginBottom: 8 }}>
-      <ThemeTag theme={photo.theme} />
-      {photo.hasAward !== undefined && <AwardTag hasAward={photo.hasAward} />}
-      {tags}
-    </Flex>
-    <Typography.Text strong ellipsis={{ tooltip: photo.title }} style={{ display: "block" }}>
-      {photo.title}
-    </Typography.Text>
-    {(photo.location || photo.country) && (
-      <Typography.Text type="secondary" ellipsis style={{ display: "block", fontSize: 12 }}>
-        <EnvironmentOutlined /> {[photo.location, photo.country].filter(Boolean).join(", ")}
-      </Typography.Text>
-    )}
-    {children}
-  </Card>
-);
+const FALLBACK =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='100%' height='100%' fill='%23ece8de'/></svg>";
+
+/** Gallery tile used by participant, admin, jury and results views. */
+const PhotoCard = ({ photo, tags, badge, overlayActions, actions, children, onOpen, selected }: PhotoCardProps) => {
+  const place = [photo.location, photo.country].filter(Boolean).join(", ");
+
+  return (
+    <article className={`photo-card${selected ? " is-selected" : ""}${onOpen ? " is-clickable" : ""}`}>
+      <div className="photo-card-media">
+        {onOpen ? (
+          <button type="button" className="photo-card-open" onClick={onOpen} aria-label={`Open ${photo.title}`}>
+            <img src={photo.imageUrl} alt={photo.title} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.src = FALLBACK)} />
+          </button>
+        ) : (
+          <Image
+            src={photo.imageUrl}
+            alt={photo.title}
+            loading="lazy"
+            decoding="async"
+            fallback={FALLBACK}
+            preview={{ cover: <span className="photo-card-zoom"><ExpandOutlined /> View</span> }}
+          />
+        )}
+        <div className="photo-card-shade" />
+        <div className="photo-card-theme">
+          <ThemeTag theme={photo.theme} variant="glass" />
+        </div>
+        {badge && <div className="photo-card-badge">{badge}</div>}
+        {overlayActions && <div className="photo-card-overlay-actions">{overlayActions}</div>}
+      </div>
+
+      <div className="photo-card-body">
+        <div className="photo-card-title" title={photo.title}>
+          {photo.title}
+        </div>
+        {place && (
+          <div className="photo-card-place">
+            <EnvironmentOutlined /> {place}
+          </div>
+        )}
+        {(photo.hasAward || tags) && (
+          <div className="photo-card-tags">
+            {photo.hasAward && <AwardTag hasAward />}
+            {tags}
+          </div>
+        )}
+        {children}
+      </div>
+
+      {actions && actions.length > 0 && <div className="photo-card-actions">{actions}</div>}
+    </article>
+  );
+};
 
 export default PhotoCard;

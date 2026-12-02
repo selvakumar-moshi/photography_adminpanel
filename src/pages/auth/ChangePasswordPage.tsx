@@ -28,8 +28,8 @@ const ChangePasswordPage = () => {
 
   return (
     <>
-      <PageHeader title="Change Password" />
-      <Card style={{ maxWidth: 480 }}>
+      <PageHeader eyebrow="Account" title="Change password" subtitle="Use at least 8 characters with a letter and a digit." />
+      <Card variant="borderless" className="form-card" style={{ maxWidth: 520 }}>
         <Form<ChangePasswordRequest> form={form} layout="vertical" onFinish={onFinish}>
           <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}>
             <Input.Password prefix={<LockOutlined />} autoComplete="current-password" maxLength={64} />
