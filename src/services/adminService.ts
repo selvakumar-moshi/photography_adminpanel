@@ -10,6 +10,7 @@ import type {
   BulkReviewResult,
   ContestSettings,
   CreateStaffRequest,
+  DeletePhotoResult,
   FinalizeSelectionResult,
   PagedResult,
   PhotoFilter,
@@ -47,6 +48,10 @@ export const adminService = {
 
   reviewPhoto: async (photoId: string, body: ReviewPhotoRequest) =>
     unwrap(await Super_Sales.put<ApiResponse<AdminPhoto>>(`/admin/photos/${id(photoId)}/review`, body)),
+
+  /** Permanently deletes one photograph (record, jury scores, image files); the contestant is kept. */
+  deletePhoto: async (photoId: string) =>
+    unwrap(await Super_Sales.delete<ApiResponse<DeletePhotoResult>>(`/admin/photos/${id(photoId)}`)),
 
   bulkReview: async (body: BulkReviewRequest) =>
     unwrap(await Super_Sales.put<ApiResponse<BulkReviewResult>>("/admin/photos/review", body)),

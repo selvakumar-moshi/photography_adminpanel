@@ -20,6 +20,7 @@ export const toPhotoFormData = (values: PhotoFormValues): FormData => {
   fd.append("Description", values.description.trim());
   fd.append("Country", values.country.trim());
   fd.append("Location", values.location.trim());
+  fd.append("CameraModel", values.cameraModel.trim());
   fd.append("HasAward", String(values.hasAward));
   if (values.hasAward && values.awardDetails?.trim()) {
     fd.append("AwardDetails", values.awardDetails.trim());

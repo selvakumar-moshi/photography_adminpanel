@@ -22,14 +22,14 @@ export interface MenuEntry {
 
 /**
  * Top navigation per role (keys are route paths). Each entry is a distinct job:
- * participants get an overview, a place to manage photographs, their profile and results.
+ * participants get an overview, a place to manage photographs and their profile. They have no
+ * Results entry: DJMPC 2027 results are sent to contestants by email and phone.
  */
 export const MENU_BY_ROLE: Record<UserRole, MenuEntry[]> = {
   User: [
     { key: ROUTES.dashboard, label: "Overview", icon: <HomeOutlined /> },
     { key: ROUTES.myPhotos, label: "My Photographs", icon: <CameraOutlined /> },
     { key: ROUTES.profile, label: "Profile", icon: <UserOutlined /> },
-    { key: ROUTES.results, label: "Results", icon: <TrophyOutlined /> },
   ],
   Admin: [
     { key: ROUTES.adminDashboard, label: "Overview", icon: <HomeOutlined /> },

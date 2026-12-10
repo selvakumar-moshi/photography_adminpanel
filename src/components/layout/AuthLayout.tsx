@@ -3,7 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import BrandMark from "../common/BrandMark";
 import FullPageLoader from "../common/FullPageLoader";
 import ThemeToggle from "../common/ThemeToggle";
-import { THEMES, THEME_COLORS, THEME_LABELS } from "../../constants/app";
+import { CONTEST_SEASON, THEMES, THEME_COLORS, THEME_LABELS } from "../../constants/app";
 import { ROUTES } from "../../constants/routes";
 
 /**
@@ -29,13 +29,11 @@ const AuthLayout = () => {
           <BrandMark size={42} tone="light" />
         </div>
         <div className="auth-hero-body">
-          <div className="eyebrow eyebrow-accent">Season {new Date().getFullYear()} · Open worldwide</div>
+          <div className="eyebrow eyebrow-accent">Season {CONTEST_SEASON} · Open worldwide</div>
           <h1 className="auth-hero-title">
-            Where the world&rsquo;s finest frames <em>compete.</em>
+            Where Photography Meets <em>Excellence.</em>
           </h1>
-          <p className="auth-hero-text">
-            Submit your best work, follow the curation and see it judged by an independent international jury.
-          </p>
+          <p className="auth-hero-text">Showcasing Creativity through every frame, Submit your best work.</p>
           <div className="auth-hero-themes">
             {THEMES.map((t) => (
               <span key={t} className="auth-hero-theme">
@@ -44,12 +42,6 @@ const AuthLayout = () => {
               </span>
             ))}
           </div>
-        </div>
-        <div className="auth-hero-foot">
-          <span>f/2.8</span>
-          <span>1/500s</span>
-          <span>ISO 200</span>
-          <span>35mm</span>
         </div>
       </aside>
 

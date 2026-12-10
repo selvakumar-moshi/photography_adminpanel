@@ -1,15 +1,17 @@
 import type { ReactNode } from "react";
 import { Image } from "antd";
 import { EnvironmentOutlined, ExpandOutlined } from "@ant-design/icons";
-import { AwardTag, ThemeTag } from "../common/Tags";
+import { AwardTag, EntryCodeTag, ThemeTag } from "../common/Tags";
 import type { PhotoTheme } from "../../services/types";
 
 export interface PhotoCardData {
   imageUrl: string;
-  title: string;
+  /** Absent in blind-judging views: the entry code is then shown as the name. */
+  title?: string | null;
+  entryCode?: string | null;
   theme: PhotoTheme;
-  location?: string;
-  country?: string;
+  location?: string | null;
+  country?: string | null;
   hasAward?: boolean;
 }
 
@@ -35,18 +37,21 @@ const FALLBACK =
 /** Gallery tile used by participant, admin, jury and results views. */
 const PhotoCard = ({ photo, tags, badge, overlayActions, actions, children, onOpen, selected }: PhotoCardProps) => {
   const place = [photo.location, photo.country].filter(Boolean).join(", ");
+  const name = photo.title || photo.entryCode || "Photograph";
+  // An empty URL means the judging copy is still being prepared: show the plain placeholder.
+  const src = photo.imageUrl || FALLBACK;
 
   return (
     <article className={`photo-card${selected ? " is-selected" : ""}${onOpen ? " is-clickable" : ""}`}>
       <div className="photo-card-media">
         {onOpen ? (
-          <button type="button" className="photo-card-open" onClick={onOpen} aria-label={`Open ${photo.title}`}>
-            <img src={photo.imageUrl} alt={photo.title} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.src = FALLBACK)} />
+          <button type="button" className="photo-card-open" onClick={onOpen} aria-label={`Open ${name}`}>
+            <img src={src} alt={name} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.src = FALLBACK)} />
           </button>
         ) : (
           <Image
-            src={photo.imageUrl}
-            alt={photo.title}
+            src={src}
+            alt={name}
             loading="lazy"
             decoding="async"
             fallback={FALLBACK}
@@ -62,9 +67,10 @@ const PhotoCard = ({ photo, tags, badge, overlayActions, actions, children, onOp
       </div>
 
       <div className="photo-card-body">
-        <div className="photo-card-title" title={photo.title}>
-          {photo.title}
+        <div className={`photo-card-title${photo.title ? "" : " is-code"}`} title={name}>
+          {name}
         </div>
+        {photo.title && photo.entryCode && <EntryCodeTag code={photo.entryCode} />}
         {place && (
           <div className="photo-card-place">
             <EnvironmentOutlined /> {place}

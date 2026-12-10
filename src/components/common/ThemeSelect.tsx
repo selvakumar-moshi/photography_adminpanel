@@ -4,7 +4,7 @@ import type { PhotoTheme } from "../../services/types";
 
 type ThemeSelectProps = Omit<SelectProps<PhotoTheme>, "options">;
 
-/** Theme dropdown (Nature / Wildlife / Aerial View) used in forms and filters. */
+/** Theme dropdown (Wild Portraits / NatureScapes / Aerial View) used in forms and filters. */
 const ThemeSelect = (props: ThemeSelectProps) => (
   <Select<PhotoTheme>
     placeholder="Select theme"

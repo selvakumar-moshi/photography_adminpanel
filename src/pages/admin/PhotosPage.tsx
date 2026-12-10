@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, App, Button, Checkbox, Col, Empty, Flex, Image, Input, Pagination, Popconfirm, Row, Segmented, Select, Spin, Table, Tooltip } from "antd";
-import { AppstoreOutlined, CheckOutlined, CloseOutlined, EyeOutlined, LockOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { AppstoreOutlined, CheckOutlined, CloseOutlined, EyeInvisibleOutlined, EyeOutlined, LockOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import ThemeSelect from "../../components/common/ThemeSelect";
 import UserAvatar from "../../components/common/UserAvatar";
-import { AwardTag, StatusTag, ThemeTag } from "../../components/common/Tags";
+import { AwardTag, EntryCodeTag, StatusTag, ThemeTag } from "../../components/common/Tags";
 import PhotoCard from "../../components/photo/PhotoCard";
 import PhotoReviewDrawer from "../../components/photo/PhotoReviewDrawer";
+import AdminDeletePhotoButton from "../../components/photo/AdminDeletePhotoButton";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { bulkReviewPhotos, fetchAdminPhotos, fetchSettings, finalizeSelection, reviewPhoto } from "../../app/slices/adminSlice";
 import { DEFAULT_PAGE_SIZE, THEME_LABELS } from "../../constants/app";
@@ -16,6 +17,9 @@ import { showApiError } from "../../utils/apiError";
 
 type ViewMode = "grid" | "table";
 type StatusView = PhotoStatus | "All";
+
+/** How a photograph is named in messages: its title once revealed, otherwise its entry code. */
+const photoName = (p: AdminPhoto) => p.title || p.entryCode || "Photograph";
 
 const VIEW_KEY = "photos.viewMode";
 const readView = (): ViewMode => {
@@ -63,7 +67,7 @@ const PhotosPage = () => {
   const quickReview = async (photo: AdminPhoto, status: PhotoStatus) => {
     try {
       await dispatch(reviewPhoto({ id: photo.id, body: { status } })).unwrap();
-      message.success(`“${photo.title}” marked as ${status}`);
+      message.success(`“${photoName(photo)}” marked as ${status}`);
     } catch (err) {
       message.error(String(err));
     }
@@ -91,8 +95,21 @@ const PhotosPage = () => {
   };
 
   const items = photos?.items ?? [];
+  // Blind judging lasts until all three juries submit; the server sends identities only after that.
+  const revealed = items.length > 0 && items.every((p) => p.identityRevealed);
   const pageIds = items.map((p) => p.id);
   const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  // After a delete: close the drawer if it showed that photo, step back a page if this one is now empty, refetch.
+  const afterDelete = (photoId: string) => {
+    setSelectedIds((ids) => ids.filter((x) => x !== photoId));
+    setViewing((v) => (v?.id === photoId ? null : v));
+    const lastOnPage = items.length <= 1 && (filter.page ?? 1) > 1;
+    if (lastOnPage) setFilter((f) => ({ ...f, page: (f.page ?? 2) - 1 }));
+    else load();
+  };
+
+  const deleteButton = (p: AdminPhoto) => <AdminDeletePhotoButton photo={p} onDeleted={afterDelete} />;
 
   const quickButtons = (p: AdminPhoto) => (
     <>
@@ -144,6 +161,15 @@ const PhotosPage = () => {
       {locked && (
         <Alert className="section-tight" type="warning" showIcon icon={<LockOutlined />} title="Curation is locked because jury evaluation has started." />
       )}
+      {!revealed && (
+        <Alert
+          className="section-tight"
+          type="info"
+          showIcon
+          icon={<EyeInvisibleOutlined />}
+          title="Blind judging: entries are shown by entry code only. Photographer details, titles and captions appear once all three juries have submitted their final evaluation."
+        />
+      )}
 
       <div className="toolbar">
         <Segmented<StatusView>
@@ -162,8 +188,8 @@ const PhotosPage = () => {
           />
           <Input.Search
             allowClear
-            placeholder="Search title, story, location"
-            style={{ width: 260 }}
+            placeholder={revealed ? "Search code, title, story, location" : "Search entry code, e.g. WP-27-7K4Q9"}
+            style={{ width: 280 }}
             maxLength={100}
             onSearch={(search) => setFilter((f) => ({ ...f, search, page: 1 }))}
           />
@@ -210,17 +236,24 @@ const PhotosPage = () => {
                             className="card-check"
                             checked={selectedIds.includes(p.id)}
                             onChange={(e) => toggleSelected(p.id, e.target.checked)}
-                            aria-label={`Select ${p.title}`}
+                            aria-label={`Select ${photoName(p)}`}
                           />
                         )}
                       </Flex>
                     }
-                    overlayActions={!locked ? quickButtons(p) : undefined}
+                    overlayActions={
+                      <>
+                        {!locked && quickButtons(p)}
+                        {deleteButton(p)}
+                      </>
+                    }
                   >
-                    <div className="photo-card-byline">
-                      <UserAvatar name={p.photographerName} size={22} />
-                      <span>{p.photographerName}</span>
-                    </div>
+                    {p.identityRevealed && p.photographerName && (
+                      <div className="photo-card-byline">
+                        <UserAvatar name={p.photographerName} size={22} />
+                        <span>{p.photographerName}</span>
+                      </div>
+                    )}
                   </PhotoCard>
                 </Col>
               ))}
@@ -258,15 +291,14 @@ const PhotosPage = () => {
           columns={[
             {
               title: "Photograph",
-              dataIndex: "title",
-              render: (t: string, p) => (
+              dataIndex: "entryCode",
+              render: (_: unknown, p) => (
                 <Flex gap={12} align="center">
-                  <Image src={p.imageUrl} alt={t} width={72} height={52} className="table-thumb" />
+                  <Image src={p.imageUrl || undefined} alt={photoName(p)} width={72} height={52} className="table-thumb" />
                   <div>
-                    <div className="cell-title">{t}</div>
-                    <div className="cell-sub">
-                      {p.location}, {p.country}
-                    </div>
+                    {p.title ? <div className="cell-title">{p.title}</div> : null}
+                    {p.entryCode && <EntryCodeTag code={p.entryCode} />}
+                    {(p.location || p.country) && <div className="cell-sub">{[p.location, p.country].filter(Boolean).join(", ")}</div>}
                   </div>
                 </Flex>
               ),
@@ -275,27 +307,36 @@ const PhotosPage = () => {
             {
               title: "Photographer",
               dataIndex: "photographerName",
-              render: (n: string) => (
-                <Flex gap={8} align="center">
-                  <UserAvatar name={n} size={26} />
-                  {n}
-                </Flex>
-              ),
+              render: (n: string | null | undefined, p) =>
+                p.identityRevealed && n ? (
+                  <Flex gap={8} align="center">
+                    <UserAvatar name={n} size={26} />
+                    <span>
+                      {n}
+                      {p.contestantNumber && <div className="cell-sub">{p.contestantNumber}</div>}
+                    </span>
+                  </Flex>
+                ) : (
+                  <span className="muted-text">
+                    <EyeInvisibleOutlined /> Hidden
+                  </span>
+                ),
             },
             { title: "Award", dataIndex: "hasAward", render: (v: boolean) => (v ? <AwardTag hasAward /> : <span className="muted-text">—</span>) },
             { title: "Status", dataIndex: "status", render: (s) => <StatusTag status={s} /> },
-            { title: "Uploaded", dataIndex: "createdAt", render: formatDate },
+            ...(revealed ? [{ title: "Uploaded", dataIndex: "createdAt", render: formatDate }] : []),
             {
               title: "",
               key: "actions",
               fixed: "right",
-              width: 140,
+              width: 180,
               render: (_, p) => (
                 <Flex gap={6}>
                   <Tooltip title="Open">
                     <Button shape="circle" icon={<EyeOutlined />} onClick={() => setViewing(p)} aria-label="View" />
                   </Tooltip>
                   {quickButtons(p)}
+                  {deleteButton(p)}
                 </Flex>
               ),
             },
@@ -319,7 +360,13 @@ const PhotosPage = () => {
         </div>
       )}
 
-      <PhotoReviewDrawer open={!!viewing} photo={viewing} onClose={() => setViewing(null)} onReviewed={(p) => setViewing(p)} />
+      <PhotoReviewDrawer
+        open={!!viewing}
+        photo={viewing}
+        onClose={() => setViewing(null)}
+        onReviewed={(p) => setViewing(p)}
+        onDeleted={afterDelete}
+      />
     </>
   );
 };

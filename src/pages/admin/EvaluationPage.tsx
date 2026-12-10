@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { App, Button, Card, Col, Flex, Image, Popconfirm, Progress, Row, Select, Spin, Table, Tabs, Tooltip } from "antd";
-import { CheckCircleFilled, DownloadOutlined, LockOutlined, ReloadOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
+import { CheckCircleFilled, DownloadOutlined, EyeInvisibleOutlined, LockOutlined, ReloadOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import RankBadge from "../../components/common/RankBadge";
 import ThemeSelect from "../../components/common/ThemeSelect";
 import UserAvatar from "../../components/common/UserAvatar";
-import { Pill, ThemeTag } from "../../components/common/Tags";
+import { EntryCodeTag, Pill, ThemeTag } from "../../components/common/Tags";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchSettings } from "../../app/slices/adminSlice";
 import {
@@ -178,7 +178,16 @@ const EvaluationPage = () => {
                     onChange: (page, pageSize) => setScoreFilter((f) => ({ ...f, page, pageSize })),
                   }}
                   columns={[
-                    { title: "Photo", dataIndex: "photoTitle" },
+                    {
+                      title: "Photo",
+                      dataIndex: "entryCode",
+                      render: (code: string | null | undefined, r) => (
+                        <div>
+                          {r.photoTitle && <div className="cell-title">{r.photoTitle}</div>}
+                          {code && <EntryCodeTag code={code} />}
+                        </div>
+                      ),
+                    },
                     { title: "Theme", dataIndex: "theme", render: (t) => <ThemeTag theme={t} /> },
                     {
                       title: "Jury",
@@ -233,13 +242,22 @@ const EvaluationPage = () => {
                     },
                     {
                       title: "Photograph",
-                      dataIndex: "title",
-                      render: (t: string, row) => (
+                      dataIndex: "entryCode",
+                      render: (code: string | null | undefined, row) => (
                         <Flex gap={12} align="center">
-                          <Image src={row.imageUrl} alt={t} width={72} height={52} className="table-thumb" />
+                          <Image src={row.imageUrl || undefined} alt={row.title || code || "Photograph"} width={72} height={52} className="table-thumb" />
                           <div>
-                            <div className="cell-title">{t}</div>
-                            <div className="cell-sub">{row.photographerName} · {row.country}</div>
+                            {row.title && <div className="cell-title">{row.title}</div>}
+                            {code && <EntryCodeTag code={code} />}
+                            {row.identityRevealed ? (
+                              <div className="cell-sub">
+                                {[row.photographerName, row.contestantNumber, row.country].filter(Boolean).join(" · ")}
+                              </div>
+                            ) : (
+                              <div className="cell-sub">
+                                <EyeInvisibleOutlined /> Photographer hidden until all juries submit
+                              </div>
+                            )}
                           </div>
                         </Flex>
                       ),

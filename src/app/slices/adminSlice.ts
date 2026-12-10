@@ -56,7 +56,11 @@ export const reviewPhoto = createApiThunk(
   "admin/reviewPhoto",
   ({ id, body }: { id: string; body: ReviewPhotoRequest }) => adminService.reviewPhoto(id, body)
 );
-export const bulkReviewPhotos = createApiThunk("admin/bulkReview", (body: BulkReviewRequest) => adminService.bulkReview(body));
+export const deleteAdminPhoto = createApiThunk("admin/deletePhoto", async (id: string) => {
+  await adminService.deletePhoto(id);
+  return id;
+});
+export const bulkReviewPhotos =createApiThunk("admin/bulkReview", (body: BulkReviewRequest) => adminService.bulkReview(body));
 export const finalizeSelection = createApiThunk("admin/finalizeSelection", (theme: PhotoTheme | undefined) =>
   adminService.finalizeSelection(theme)
 );
@@ -131,8 +135,23 @@ const adminSlice = createSlice({
 
       .addCase(reviewPhoto.fulfilled, (s, a) => {
         if (s.photos) s.photos.items = s.photos.items.map((p) => (p.id === a.payload.id ? a.payload : p));
+        // The contestant page shows full details even during blind judging; the review response may be the
+        // blind version, so only the curation fields are taken from it there.
         if (s.userDetail)
-          s.userDetail.photos = s.userDetail.photos.map((p) => (p.id === a.payload.id ? a.payload : p));
+          s.userDetail.photos = s.userDetail.photos.map((p) =>
+            p.id === a.payload.id ? { ...p, status: a.payload.status, reviewNotes: a.payload.reviewNotes, reviewedAt: a.payload.reviewedAt } : p
+          );
+      })
+      // Drop the deleted photograph from whatever lists are on screen (pages also refetch afterwards).
+      .addCase(deleteAdminPhoto.fulfilled, (s, a) => {
+        if (s.photos?.items.some((p) => p.id === a.payload)) {
+          s.photos.items = s.photos.items.filter((p) => p.id !== a.payload);
+          s.photos.totalCount = Math.max(0, s.photos.totalCount - 1);
+        }
+        if (s.userDetail && s.userDetail.photos.some((p) => p.id === a.payload)) {
+          s.userDetail.photos = s.userDetail.photos.filter((p) => p.id !== a.payload);
+          s.userDetail.user.photoCount = Math.max(0, s.userDetail.user.photoCount - 1);
+        }
       })
 
       .addCase(fetchSettings.pending, (s) => {
@@ -155,7 +174,7 @@ const adminSlice = createSlice({
       // Generic "saving" flag for all mutations
       .addMatcher(
         (a) =>
-          [setUserActive, createStaff, reviewPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
+          [setUserActive, createStaff, reviewPhoto, deleteAdminPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
             (t) => t.pending.match(a)
           ),
         (s) => {
@@ -164,7 +183,7 @@ const adminSlice = createSlice({
       )
       .addMatcher(
         (a) =>
-          [setUserActive, createStaff, reviewPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
+          [setUserActive, createStaff, reviewPhoto, deleteAdminPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
             (t) => t.fulfilled.match(a) || t.rejected.match(a)
           ),
         (s) => {

@@ -43,7 +43,7 @@ const ProfilePage = () => {
 
   return (
     <>
-      <PageHeader eyebrow="My Entry" title="Photographer profile" subtitle="Your name and country are shown in the published results if you win. Editable while submissions are open." />
+      <PageHeader eyebrow="My Entry" title="Photographer profile" subtitle="The organisers will contact you about the results through your registered email address and mobile number. Editable while submissions are open." />
       <Card variant="borderless" className="form-card" style={{ maxWidth: 920 }}>
         <Form form={form} layout="vertical" onFinish={onFinish} scrollToFirstError>
           <ProfileFormFields />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type CSSProperties } from "react";
-import { Alert, App, Button, Skeleton, Steps } from "antd";
+import { Alert, App, Button, Skeleton } from "antd";
 import { ArrowRightOutlined, CameraOutlined, FieldTimeOutlined, PlusOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -17,13 +17,6 @@ const daysLeft = (deadline?: string | null) => {
   const d = dayjs(deadline).diff(dayjs(), "day", true);
   return d > 0 ? Math.ceil(d) : null;
 };
-
-const JOURNEY_STEPS = (open: boolean) => [
-  { title: "Submit", content: open ? "You can still add or edit" : "Closed" },
-  { title: "Curation", content: "The contest office shortlists entries" },
-  { title: "Jury", content: "Three judges score independently" },
-  { title: "Results", content: "Winners are announced publicly" },
-];
 
 /**
  * Participant overview: where my entry stands. Read-only by design —
@@ -53,7 +46,8 @@ const UserDashboardPage = () => {
 
   if (!dashboard) return <Skeleton active paragraph={{ rows: 10 }} />;
 
-  const firstName = dashboard.profile.fullName.split(" ")[0];
+  // The registered First Name; accounts created before the registration form had it fall back to the first word of the full name.
+  const firstName = dashboard.profile.firstName?.trim() || dashboard.profile.fullName.trim().split(/\s+/)[0];
   const days = daysLeft(dashboard.submissionDeadline);
   const photoCount = items.length;
   const remaining = Math.max(0, dashboard.maxPhotos - photoCount);
@@ -62,8 +56,10 @@ const UserDashboardPage = () => {
     <>
       <section className="hero-banner">
         <div className="hero-banner-content">
-          <div className="eyebrow eyebrow-accent">Your entry</div>
-          <h1>Hello, {firstName}</h1>
+          <div className="eyebrow eyebrow-accent">
+            Your entry{dashboard.profile.contestantNumber && <> · Contestant No. {dashboard.profile.contestantNumber}</>}
+          </div>
+          <h1>Hi, {firstName}</h1>
           <p>
             {dashboard.submissionOpen
               ? "Your entry is open for changes. Add your strongest frames before the deadline."
@@ -135,13 +131,6 @@ const UserDashboardPage = () => {
             </button>
           );
         })}
-      </div>
-
-      <div className="section-heading">
-        <h3>What happens next</h3>
-      </div>
-      <div className="journey-card">
-        <Steps current={dashboard.submissionOpen ? 0 : 1} responsive items={JOURNEY_STEPS(dashboard.submissionOpen)} />
       </div>
     </>
   );

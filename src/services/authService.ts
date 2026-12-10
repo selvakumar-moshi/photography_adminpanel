@@ -4,6 +4,8 @@ import type {
   ApiResponse,
   AuthResponse,
   ChangePasswordRequest,
+  EmailAvailability,
+  EmailAvailabilityRequest,
   ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
@@ -16,6 +18,10 @@ export const authService = {
 
   register: async (body: RegisterRequest) =>
     unwrap(await Super_Sales.post<ApiResponse<AuthResponse>>("/auth/register", body)),
+
+  /** Registration form: is this email still free? (POST so the address is not put in a URL.) */
+  checkEmailAvailability: async (body: EmailAvailabilityRequest, signal?: AbortSignal) =>
+    unwrap(await Super_Sales.post<ApiResponse<EmailAvailability>>("/auth/email-availability", body, { signal })),
 
   forgotPassword: async (body: ForgotPasswordRequest) =>
     (await Super_Sales.post<ApiResponse<null>>("/auth/forgot-password", body)).data.message,
