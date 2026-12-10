@@ -43,6 +43,9 @@ export const StatusTag = ({ status, variant }: { status: PhotoStatus; variant?: 
   </Pill>
 );
 
+/** Blind-judging entry code, e.g. WP-27-7K4Q9, in a fixed-width face so similar codes are easy to tell apart. */
+export const EntryCodeTag = ({ code }: { code: string }) => <span className="entry-code">{code}</span>;
+
 export const AwardTag = ({ hasAward, variant }: { hasAward: boolean; variant?: PillProps["variant"] }) =>
   hasAward ? (
     <Pill color="#9a7425" icon={variant === "glass" ? undefined : <CrownFilled />} variant={variant}>

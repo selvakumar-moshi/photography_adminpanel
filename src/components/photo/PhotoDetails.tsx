@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 import { Image } from "antd";
 import { CrownFilled, EnvironmentOutlined } from "@ant-design/icons";
-import { ThemeTag } from "../common/Tags";
+import { EntryCodeTag, ThemeTag } from "../common/Tags";
 import type { PhotoTheme } from "../../services/types";
 
+/** Contestant-written fields are absent in blind-judging views; the entry code is then the heading. */
 export interface PhotoDetailsData {
   imageUrl: string;
-  title: string;
+  title?: string | null;
+  entryCode?: string | null;
   theme: PhotoTheme;
-  description: string;
-  country: string;
-  location: string;
-  hasAward: boolean;
+  description?: string | null;
+  country?: string | null;
+  location?: string | null;
+  hasAward?: boolean;
   awardDetails?: string | null;
 }
 
@@ -26,44 +28,55 @@ interface PhotoDetailsProps {
 }
 
 /** Large image on a dark mat plus an editorial caption. Used in the admin review drawer and jury scoring. */
-const PhotoDetails = ({ photo, extraItems = [], layout = "stacked", children }: PhotoDetailsProps) => (
-  <div className={`photo-details photo-details-${layout}`}>
-    <div className="photo-details-mat">
-      <Image src={photo.imageUrl} alt={photo.title} />
-    </div>
-
-    <div className="photo-details-info">
-      <ThemeTag theme={photo.theme} />
-      <h3 className="photo-details-title">{photo.title}</h3>
-      <div className="photo-details-place">
-        <EnvironmentOutlined /> {photo.location}, {photo.country}
+const PhotoDetails = ({ photo, extraItems = [], layout = "stacked", children }: PhotoDetailsProps) => {
+  const name = photo.title || photo.entryCode || "Photograph";
+  const place = [photo.location, photo.country].filter(Boolean).join(", ");
+  return (
+    <div className={`photo-details photo-details-${layout}`}>
+      <div className="photo-details-mat">
+        {photo.imageUrl ? (
+          <Image src={photo.imageUrl} alt={name} />
+        ) : (
+          <div className="photo-details-pending">Judging copy is being prepared…</div>
+        )}
       </div>
-      <p className="photo-details-desc">{photo.description}</p>
 
-      {photo.hasAward && (
-        <div className="photo-details-award">
-          <CrownFilled />
-          <div>
-            <strong>Previously awarded</strong>
-            {photo.awardDetails && <span>{photo.awardDetails}</span>}
+      <div className="photo-details-info">
+        <ThemeTag theme={photo.theme} />
+        <h3 className={`photo-details-title${photo.title ? "" : " is-code"}`}>{name}</h3>
+        {photo.title && photo.entryCode && <EntryCodeTag code={photo.entryCode} />}
+        {place && (
+          <div className="photo-details-place">
+            <EnvironmentOutlined /> {place}
           </div>
-        </div>
-      )}
+        )}
+        {photo.description && <p className="photo-details-desc">{photo.description}</p>}
 
-      {extraItems.length > 0 && (
-        <dl className="meta-list">
-          {extraItems.map((i) => (
-            <div key={i.key} className="meta-row">
-              <dt>{i.label}</dt>
-              <dd>{i.children}</dd>
+        {photo.hasAward && (
+          <div className="photo-details-award">
+            <CrownFilled />
+            <div>
+              <strong>Previously awarded</strong>
+              {photo.awardDetails && <span>{photo.awardDetails}</span>}
             </div>
-          ))}
-        </dl>
-      )}
+          </div>
+        )}
 
-      {children}
+        {extraItems.length > 0 && (
+          <dl className="meta-list">
+            {extraItems.map((i) => (
+              <div key={i.key} className="meta-row">
+                <dt>{i.label}</dt>
+                <dd>{i.children}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
+        {children}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default PhotoDetails;

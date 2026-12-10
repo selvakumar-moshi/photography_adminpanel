@@ -3,7 +3,10 @@
 export type UserRole = "User" | "Admin" | "Jury";
 export type PhotoTheme = "Nature" | "Wildlife" | "AerialView";
 export type PhotoStatus = "Pending" | "Selected" | "Rejected";
-export type Gender = "Male" | "Female" | "Other" | "PreferNotToSay";
+export type Gender = "Male" | "Female" | "Other" | "PreferNotToSay" | "NonBinary";
+export type Salutation = "Mr." | "Ms." | "Dr." | "Prof.";
+/** Genders offered by the registration form. */
+export type RegistrationGender = Extract<Gender, "Male" | "Female" | "NonBinary">;
 
 /** Envelope returned by every endpoint. */
 export interface ApiResponse<T> {
@@ -34,21 +37,41 @@ export interface LoginRequest {
   password: string;
 }
 
+/** Body of POST /auth/register ("Create your Photographer Profile"). */
 export interface RegisterRequest {
-  fullName: string;
-  age: number;
-  gender: Gender;
-  address: string;
-  country: string;
-  state: string;
-  pincode: string;
+  // Name and other details
+  salutation: Salutation;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  gender: RegistrationGender;
+  dateOfBirth: string; // yyyy-MM-dd
+  photographicHonours: string[];
   photographyClub?: string;
-  isdCode: string;
-  mobileNumber: string;
+  // Address
+  address: string;
+  city: string;
+  state: string;
+  zipcode: string;
+  country: string; // country-list name
+  // Contact
   email: string;
+  mobileCountryCode: string; // ISO alpha-2 of the chosen calling code
+  isdCode: string; // "+91"
+  mobileNumber: string; // digits, without the calling code
+  // Password
   password: string;
   confirmPassword: string;
   acceptTerms: boolean;
+}
+
+export interface EmailAvailabilityRequest {
+  email: string;
+}
+
+export interface EmailAvailability {
+  available: boolean;
+  message?: string | null;
 }
 
 export interface ForgotPasswordRequest {
@@ -90,9 +113,21 @@ export interface UserProfile {
   mobileNumber?: string | null;
   email: string;
   role: UserRole;
+  /** Contestants only, e.g. "DJMPC27-00255". */
+  contestantNumber?: string | null;
   juryNumber?: number | null;
   createdAt: string;
   updatedAt?: string | null;
+  // Registration-form details (absent for older accounts and staff)
+  salutation?: string | null;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
+  dateOfBirth?: string | null;
+  photographicHonours?: string[] | null;
+  city?: string | null;
+  countryCode?: string | null;
+  mobileCountryCode?: string | null;
 }
 
 export interface UpdateProfileRequest {
@@ -123,11 +158,15 @@ export interface UserDashboard {
 
 export interface Photo {
   id: string;
+  /** Blind-judging code, e.g. "WL-27-7K4Q9". */
+  entryCode?: string | null;
   theme: PhotoTheme;
   title: string;
   description: string;
   country: string;
   location: string;
+  /** Missing on photographs uploaded before the field existed. */
+  cameraModel?: string | null;
   hasAward: boolean;
   awardDetails?: string | null;
   imageUrl: string;
@@ -145,6 +184,7 @@ export interface PhotoFormValues {
   description: string;
   country: string;
   location: string;
+  cameraModel: string;
   hasAward: boolean;
   awardDetails?: string;
   image?: File | null;
@@ -159,18 +199,43 @@ export interface AdminUser extends UserProfile {
   termsAcceptedAt?: string | null;
 }
 
-export interface AdminPhoto extends Photo {
+/**
+ * A photograph as Admin sees it. While judging is blind (`identityRevealed` false) only the entry code,
+ * the metadata-free judging image and curation fields are sent; the rest is null until every jury has submitted.
+ */
+export interface AdminPhoto {
+  id: string;
+  entryCode?: string | null;
+  theme: PhotoTheme;
   status: PhotoStatus;
-  userId: string;
-  photographerName: string;
-  photographerEmail: string;
+  hasAward: boolean;
+  /** Judging copy (metadata removed); empty while it is still being prepared. */
+  imageUrl: string;
+  fileSizeBytes: number;
   reviewedAt?: string | null;
   reviewNotes?: string | null;
+  identityRevealed: boolean;
+  // Only after identities are revealed
+  title?: string | null;
+  description?: string | null;
+  country?: string | null;
+  location?: string | null;
+  cameraModel?: string | null;
+  awardDetails?: string | null;
+  originalFileName?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  userId?: string | null;
+  contestantNumber?: string | null;
+  photographerName?: string | null;
+  photographerEmail?: string | null;
 }
 
 export interface AdminUserDetail {
   user: AdminUser;
+  /** All of the contestant's photographs (Admin always sees them, also during blind judging). */
   photos: AdminPhoto[];
+  photosHidden: boolean;
 }
 
 export interface UserFilter extends PagedQuery {
@@ -206,6 +271,11 @@ export interface BulkReviewResult {
 export interface FinalizeSelectionResult {
   theme?: PhotoTheme | null;
   pendingMarkedRejected: number;
+}
+
+export interface DeletePhotoResult {
+  photoId: string;
+  juryScoresDeleted: number;
 }
 
 export interface CreateStaffRequest {
@@ -261,7 +331,9 @@ export interface AdminDashboard {
 export interface JuryScoreDetail {
   scoreId: string;
   photoId: string;
-  photoTitle: string;
+  entryCode?: string | null;
+  /** Null while judging is blind. */
+  photoTitle?: string | null;
   theme: PhotoTheme;
   juryNumber: number;
   juryName: string;
@@ -280,13 +352,17 @@ export interface ScoreFilter extends PagedQuery {
 export interface PhotoScoreSummary {
   rank: number;
   photoId: string;
-  title: string;
+  entryCode?: string | null;
   theme: PhotoTheme;
   imageUrl: string;
-  userId: string;
-  photographerName: string;
-  photographerEmail: string;
-  country: string;
+  /** False until every jury has submitted; the identity fields below are null until then. */
+  identityRevealed: boolean;
+  title?: string | null;
+  userId?: string | null;
+  contestantNumber?: string | null;
+  photographerName?: string | null;
+  photographerEmail?: string | null;
+  country?: string | null;
   jury1Score?: number | null;
   jury2Score?: number | null;
   jury3Score?: number | null;
@@ -310,15 +386,11 @@ export interface JuryStatus {
 
 // ── Jury ───────────────────────────────────────────────
 
+/** Blind judging: the jury sees the image and its entry code only. `photoId` equals `entryCode`. */
 export interface JuryPhoto {
   photoId: string;
+  entryCode: string;
   theme: PhotoTheme;
-  title: string;
-  description: string;
-  country: string;
-  location: string;
-  hasAward: boolean;
-  awardDetails?: string | null;
   imageUrl: string;
   myScore?: number | null;
   myComments?: string | null;
@@ -358,6 +430,7 @@ export interface JuryProgress {
 export interface PublishedResult {
   theme: PhotoTheme;
   rank: number;
+  entryCode?: string | null;
   photoTitle: string;
   photographerName: string;
   country: string;

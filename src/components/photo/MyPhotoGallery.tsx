@@ -79,7 +79,8 @@ const MyPhotoGallery = ({ photos, maxPhotos, submissionOpen, onChanged }: MyPhot
         {photos.map((photo) => (
           <Col key={photo.id} xs={24} sm={12} lg={8} xxl={6}>
             <PhotoCard
-              photo={photo}
+              // The contestant sees their own title only; the generated image name (entry code) stays internal.
+              photo={{ ...photo, entryCode: null }}
               badge={!photo.isEditable ? <Pill color="#0e0e10" variant="glass" icon={<LockOutlined />}>Locked</Pill> : undefined}
               actions={[
                 <Button
@@ -119,7 +120,7 @@ const MyPhotoGallery = ({ photos, maxPhotos, submissionOpen, onChanged }: MyPhot
               </span>
               <span className="upload-tile-title">Add a photograph</span>
               <span className="upload-tile-hint">
-                {maxPhotos - photos.length} slot{maxPhotos - photos.length === 1 ? "" : "s"} left · JPG, PNG, WEBP · {UPLOAD_RULES.minFileSizeMB}–
+                {maxPhotos - photos.length} slot{maxPhotos - photos.length === 1 ? "" : "s"} left · JPG / JPEG ·{UPLOAD_RULES.minFileSizeMB}–
                 {UPLOAD_RULES.maxFileSizeMB} MB
               </span>
             </button>

@@ -4,7 +4,7 @@ import PageHeader from "../../components/common/PageHeader";
 import MyPhotoGallery from "../../components/photo/MyPhotoGallery";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchUserDashboard } from "../../app/slices/profileSlice";
-import { UPLOAD_RULES } from "../../constants/app";
+import { THEME_LIST_TEXT, UPLOAD_RULES } from "../../constants/app";
 import { showApiError } from "../../utils/apiError";
 
 const MyPhotosPage = () => {
@@ -27,7 +27,7 @@ const MyPhotosPage = () => {
       <PageHeader
         eyebrow="Your entry"
         title="My photographs"
-        subtitle={`Up to ${maxPhotos} photographs across Nature, Wildlife and Aerial View · ${UPLOAD_RULES.minFileSizeMB}–${UPLOAD_RULES.maxFileSizeMB} MB each`}
+        subtitle={`Up to ${maxPhotos} photographs across ${THEME_LIST_TEXT} · JPG / JPEG, ${UPLOAD_RULES.minFileSizeMB}–${UPLOAD_RULES.maxFileSizeMB} MB each`}
       />
       {loaded ? (
         <MyPhotoGallery photos={items} maxPhotos={maxPhotos} submissionOpen={submissionOpen} />

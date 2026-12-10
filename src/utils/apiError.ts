@@ -30,6 +30,33 @@ export const getErrorMessage = (error: unknown, fallback = "Something went wrong
   return fallback;
 };
 
+/** A failed request broken down for forms: overall message, field-level errors and HTTP status. */
+export interface ApiFailure {
+  message: string;
+  fieldErrors: { field: string; message: string }[];
+  status?: number;
+}
+
+/** Like getErrorMessage, but keeps the backend's field-level errors so a form can show them next to each field. */
+export const getApiFailure = (error: unknown): ApiFailure => {
+  const message = getErrorMessage(error);
+  if (axios.isAxiosError<ApiResponse<unknown>>(error) && error.response) {
+    const body = error.response.data;
+    const fieldErrors =
+      body && typeof body === "object" && Array.isArray(body.errors)
+        ? body.errors.filter((e) => e?.field && e?.message)
+        : [];
+    return { message: body?.message || message, fieldErrors, status: error.response.status };
+  }
+  return { message, fieldErrors: [] };
+};
+
+/** Backend field key ("Email", "$.dateOfBirth", "PhotographicHonours[0]") → form field name ("email", "dateOfBirth", …). */
+export const toFormFieldName = (field: string) => {
+  const key = field.replace(/^\$\./, "").split(/[.[]/)[0];
+  return key ? key.charAt(0).toLowerCase() + key.slice(1) : key;
+};
+
 /** True when a cached request was skipped (still fresh or already loading) — not an error. */
 export const isSkippedRequest = (error: unknown): boolean =>
   typeof error === "object" && error !== null && (error as { name?: unknown }).name === "ConditionError";

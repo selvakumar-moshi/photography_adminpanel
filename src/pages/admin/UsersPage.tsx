@@ -73,7 +73,7 @@ const UsersPage = () => {
           />
           <Input.Search
             allowClear
-            placeholder="Search name, email or mobile"
+            placeholder="Search name, email, mobile or contestant no."
             style={{ width: 280 }}
             maxLength={100}
             onSearch={(search) => setFilter((f) => ({ ...f, search, page: 1 }))}
@@ -105,7 +105,10 @@ const UsersPage = () => {
                 <UserAvatar name={n} size={36} />
                 <div>
                   <div className="cell-title">{n}</div>
-                  <div className="cell-sub">{u.email}</div>
+                  <div className="cell-sub">
+                    {u.contestantNumber && <span className="entry-code">{u.contestantNumber} · </span>}
+                    {u.email}
+                  </div>
                 </div>
               </Flex>
             ),
@@ -130,7 +133,7 @@ const UsersPage = () => {
           },
           {
             title: "",
-            key: "view",
+            key: "actions",
             render: (_, u) => (
               <Button type="link" icon={<EyeOutlined />} onClick={() => navigate(adminUserDetailPath(u.id))}>
                 View

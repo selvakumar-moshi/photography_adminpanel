@@ -4,7 +4,7 @@ import { EnvironmentOutlined, TrophyOutlined } from "@ant-design/icons";
 import RankBadge from "../../components/common/RankBadge";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchPublishedResults } from "../../app/slices/evaluationSlice";
-import { THEMES, THEME_COLORS, THEME_DESCRIPTIONS, THEME_LABELS } from "../../constants/app";
+import { THEMES, THEME_COLORS, THEME_DESCRIPTIONS, THEME_LABELS, THEME_LIST_TEXT } from "../../constants/app";
 import { formatScore } from "../../utils/format";
 import type { PublishedResult } from "../../services/types";
 
@@ -18,6 +18,7 @@ const WinnerCard = ({ w, featured }: { w: PublishedResult; featured?: boolean })
     </div>
     <div className="winner-card-body">
       <h3>{w.photoTitle}</h3>
+      {w.entryCode && <span className="entry-code">{w.entryCode}</span>}
       <div className="winner-card-by">
         by <strong>{w.photographerName}</strong>
       </div>
@@ -62,7 +63,7 @@ const ResultsPage = () => {
       <section className="results-hero">
         <div className="eyebrow eyebrow-accent">Winners announced</div>
         <h1>The winning photographs</h1>
-        <p>Selected by an independent three-member jury across Nature, Wildlife and Aerial View.</p>
+        <p>Selected by an independent three-member jury across {THEME_LIST_TEXT}.</p>
       </section>
 
       {THEMES.map((theme) => {

@@ -34,6 +34,7 @@ const PhotoFormModal = ({ open, photo, submitting, onSubmit, onClose }: PhotoFor
               description: photo.description,
               country: normalizeCountryName(photo.country),
               location: photo.location,
+              cameraModel: photo.cameraModel ?? undefined,
               hasAward: photo.hasAward,
               awardDetails: photo.awardDetails ?? undefined,
             }

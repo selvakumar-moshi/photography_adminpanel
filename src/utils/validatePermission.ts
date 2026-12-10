@@ -21,7 +21,8 @@ const SHARED_ROUTES: string[] = [ROUTES.changePassword, ROUTES.results];
  * UX only — the backend enforces every role check on the API.
  */
 const ROUTE_PERMISSIONS: Record<UserRole, string[]> = {
-  User: [ROUTES.initialUpload, ROUTES.dashboard, ROUTES.myPhotos, ROUTES.profile, ...SHARED_ROUTES],
+  // No Results page for contestants: DJMPC 2027 results are sent to them by email and phone.
+  User: [ROUTES.initialUpload, ROUTES.dashboard, ROUTES.myPhotos, ROUTES.profile, ROUTES.changePassword],
   Admin: [
     ROUTES.adminDashboard,
     ROUTES.adminUsers,

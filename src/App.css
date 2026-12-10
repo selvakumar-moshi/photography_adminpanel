@@ -1,5 +1,5 @@
 /* =========================================================================
-   Photography Contest — design language
+   DJ Memorial Photography Contest — design language
    Gallery white (light) / darkroom (dark). Editorial serif headings,
    image-first surfaces, generous white space.
    All colours come from tokens in index.css so both themes stay in sync;
@@ -54,13 +54,24 @@ h4.ant-typography,
   min-width: 0;
 }
 
+/* DJMPC logo (white background) on a white rounded tile so it suits light and dark surfaces. */
 .brand-icon {
   flex-shrink: 0;
-  transition: transform 0.8s var(--ease);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 22%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
-.brand:hover .brand-icon {
-  transform: rotate(60deg);
+.brand-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* never stretched or cropped */
+  user-select: none;
 }
 
 .brand-text {
@@ -78,21 +89,8 @@ h4.ant-typography,
   color: var(--text);
 }
 
-.brand-tagline {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  margin-top: 3px;
-  color: var(--text-muted);
-}
-
 .brand-light .brand-name {
   color: #fff;
-}
-
-.brand-light .brand-tagline {
-  color: rgba(255, 255, 255, 0.55);
 }
 
 .brand-dark .brand-name {
@@ -1096,6 +1094,12 @@ h4.ant-typography,
   color: #c0392b;
 }
 
+/* Admin: delete the photograph (distinct from Reject: solid red). */
+.quick-btn.quick-delete:not(:disabled) {
+  background: #b42318;
+  color: #fff;
+}
+
 .quick-btn.ant-btn:not(:disabled):hover {
   transform: scale(1.08);
 }
@@ -1137,6 +1141,26 @@ h4.ant-typography,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ── Blind judging: entry codes ── */
+.entry-code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.photo-card-title.is-code,
+.photo-details-title.is-code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  letter-spacing: 0.05em;
+}
+
+.photo-details-pending {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
 }
 
 .photo-card-place {
@@ -2011,13 +2035,6 @@ h4.ant-typography,
   color: var(--text-muted);
 }
 
-.journey-card {
-  padding: 28px 28px 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
 /* ── Auth (split screen) ────────────────────────────────────────────────── */
 .auth-layout {
   min-height: 100vh;
@@ -2108,14 +2125,14 @@ h4.ant-typography,
 }
 
 .auth-hero-top,
-.auth-hero-body,
-.auth-hero-foot {
+.auth-hero-body {
   position: relative;
   z-index: 1;
 }
 
 .auth-hero-body {
   max-width: 520px;
+  margin: auto 0; /* vertically centred below the logo */
 }
 
 .auth-hero-title {
@@ -2156,15 +2173,6 @@ h4.ant-typography,
   background: rgba(255, 255, 255, 0.05);
   font-size: 13px;
   backdrop-filter: blur(6px);
-}
-
-.auth-hero-foot {
-  display: flex;
-  gap: 24px;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.4);
 }
 
 .auth-panel {
@@ -2591,8 +2599,11 @@ h4.ant-typography,
     padding: 0 12px;
   }
 
-  .topbar-brand .brand-tagline {
-    display: none;
+  /* Long application name: wrap onto two lines on phones instead of overflowing. */
+  .topbar-brand .brand-name {
+    font-size: 14px;
+    white-space: normal;
+    max-width: 150px;
   }
 
   .app-content {
@@ -2643,10 +2654,6 @@ h4.ant-typography,
 
   .category-tile {
     min-height: 160px;
-  }
-
-  .journey-card {
-    padding: 20px;
   }
 
   .form-card .ant-card-body,
