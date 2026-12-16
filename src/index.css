@@ -1,3 +1,70 @@
+/* Self-hosted fonts (bundled by Vite — no third-party font requests). */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
+
+/* ── Light (gallery white) ─────────────────────────────── */
+:root {
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface-2: #f5f4f1;
+  --surface-3: #ecebe6;
+  --border: #e7e5df;
+  --border-strong: #d6d3ca;
+  --text: #141416;
+  --text-muted: #6b6a70;
+  --text-soft: #3d3c40;
+  --primary: #141416;
+  --primary-text: #ffffff;
+  --accent: #b98a37;
+  --accent-strong: #8f6a26;
+  --accent-soft: #f6efe1;
+  --success: #2f8a63;
+  --danger: #c0392b;
+  --warning: #c08a2c;
+  --glass: rgba(250, 250, 248, 0.78);
+
+  /* Always-dark surfaces (photo mats, hero banners) in both themes */
+  --ink: #0e0e10;
+  --ink-2: #18181b;
+
+  --font-body: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, "Times New Roman", serif;
+
+  --radius: 16px;
+  --radius-lg: 22px;
+  --shadow-sm: 0 1px 2px rgba(20, 20, 22, 0.04);
+  --shadow-md: 0 10px 30px -12px rgba(20, 20, 22, 0.14);
+  --shadow-lg: 0 24px 60px -20px rgba(20, 20, 22, 0.28);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --content-width: 1360px;
+}
+
+/* ── Dark (darkroom) ───────────────────────────────────── */
+:root[data-theme="dark"] {
+  --bg: #0b0b0c;
+  --surface: #141416;
+  --surface-2: #1a1a1d;
+  --surface-3: #232327;
+  --border: #26262b;
+  --border-strong: #34343a;
+  --text: #f3f3f4;
+  --text-muted: #a0a0a8;
+  --text-soft: #cfcfd4;
+  --primary: #d6ad5c;
+  --primary-text: #17130a;
+  --accent: #d6ad5c;
+  --accent-strong: #e6c27a;
+  --accent-soft: rgba(214, 173, 92, 0.12);
+  --success: #4fb386;
+  --danger: #e2685b;
+  --warning: #d9a548;
+  --glass: rgba(11, 11, 12, 0.72);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 28px 70px -20px rgba(0, 0, 0, 0.75);
+}
+
 *,
 *::before,
 *::after {
@@ -12,7 +79,26 @@ body,
 }
 
 body {
-  background: #f5f7fa;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.3s var(--ease), color 0.3s var(--ease);
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

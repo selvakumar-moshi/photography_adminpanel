@@ -2,6 +2,7 @@ import { App, Form, Input, InputNumber, Modal, Select } from "antd";
 import PasswordFields from "../../components/common/PasswordFields";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { createStaff } from "../../app/slices/adminSlice";
+import { ROLE_LABELS } from "../../constants/app";
 import type { CreateStaffRequest } from "../../services/types";
 
 interface CreateStaffModalProps {
@@ -12,7 +13,7 @@ interface CreateStaffModalProps {
 
 type StaffForm = CreateStaffRequest & { confirmPassword: string };
 
-/** Admin creates Admin or Jury (1-3) accounts. */
+/** Admin creates Admin, Process Admin or Jury (1-3) accounts. */
 const CreateStaffModal = ({ open, onClose, onCreated }: CreateStaffModalProps) => {
   const { message } = App.useApp();
   const dispatch = useAppDispatch();
@@ -26,7 +27,7 @@ const CreateStaffModal = ({ open, onClose, onCreated }: CreateStaffModalProps) =
       await dispatch(
         createStaff({ ...values, email: values.email.trim(), juryNumber: values.role === "Jury" ? values.juryNumber : undefined })
       ).unwrap();
-      message.success(`${values.role} account created`);
+      message.success(`${ROLE_LABELS[values.role]} account created`);
       form.resetFields();
       onCreated();
     } catch (err) {
@@ -37,7 +38,7 @@ const CreateStaffModal = ({ open, onClose, onCreated }: CreateStaffModalProps) =
   return (
     <Modal
       open={open}
-      title="Create Admin / Jury Account"
+      title="Create Staff Account"
       okText="Create"
       confirmLoading={saving}
       onOk={() => form.submit()}
@@ -46,7 +47,13 @@ const CreateStaffModal = ({ open, onClose, onCreated }: CreateStaffModalProps) =
     >
       <Form<StaffForm> form={form} layout="vertical" onFinish={onFinish} initialValues={{ role: "Jury" }}>
         <Form.Item name="role" label="Role" rules={[{ required: true }]}>
-          <Select options={[{ label: "Jury", value: "Jury" }, { label: "Admin", value: "Admin" }]} />
+          <Select
+            options={[
+              { label: "Jury", value: "Jury" },
+              { label: "Process Admin (photograph screening)", value: "ProcessAdmin" },
+              { label: "Admin", value: "Admin" },
+            ]}
+          />
         </Form.Item>
         {role === "Jury" && (
           <Form.Item name="juryNumber" label="Jury Number" rules={[{ required: true, message: "Select 1, 2 or 3" }]}>

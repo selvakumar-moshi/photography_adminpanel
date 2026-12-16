@@ -1,9 +1,12 @@
-import { Flex, Spin } from "antd";
+import BrandMark from "./BrandMark";
 
-const FullPageLoader = () => (
-  <Flex justify="center" align="center" style={{ minHeight: 320 }}>
-    <Spin size="large" />
-  </Flex>
+/** Branded loading state. `fullscreen` for the very first paint; inline otherwise (inside the shell). */
+const FullPageLoader = ({ fullscreen = false }: { fullscreen?: boolean }) => (
+  <div className={`page-loader${fullscreen ? " is-fullscreen" : ""}`} role="status" aria-label="Loading">
+    <span className="page-loader-mark">
+      <BrandMark size={40} showText={false} />
+    </span>
+  </div>
 );
 
 export default FullPageLoader;

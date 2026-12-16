@@ -6,15 +6,18 @@ import type {
   AdminUser,
   AdminUserDetail,
   ApiResponse,
-  BulkReviewRequest,
-  BulkReviewResult,
+  BulkSetUserActiveRequest,
+  BulkSetUserActiveResult,
   ContestSettings,
   CreateStaffRequest,
-  FinalizeSelectionResult,
+  DeletePhotoResult,
   PagedResult,
+  FinalPhotograph,
+  FinalPhotographQuery,
+  ParticipantFilter,
+  ParticipantFilterOptions,
+  ParticipantList,
   PhotoFilter,
-  PhotoTheme,
-  ReviewPhotoRequest,
   UpdateContestSettingsRequest,
   UserFilter,
 } from "./types";
@@ -23,6 +26,44 @@ const id = (v: string) => encodeURIComponent(v);
 
 export const adminService = {
   getDashboard: async () => unwrap(await Super_Sales.get<ApiResponse<AdminDashboard>>("/admin/dashboard")),
+
+  // Participants (registered contestants: view, filter, export)
+  getParticipants: async (filter: ParticipantFilter) =>
+    unwrap(await Super_Sales.get<ApiResponse<ParticipantList>>("/admin/participants", { params: cleanParams(filter) })),
+
+  getParticipantFilterOptions: async (country?: string) =>
+    unwrap(
+      await Super_Sales.get<ApiResponse<ParticipantFilterOptions>>("/admin/participants/filter-options", {
+        params: cleanParams({ country }),
+      })
+    ),
+
+  // Photographs Final (finalized Selected photographs, sorted by participant name)
+  getFinalPhotographs: async (query: FinalPhotographQuery) =>
+    unwrap(
+      await Super_Sales.get<ApiResponse<PagedResult<FinalPhotograph>>>("/admin/photographs-final", { params: cleanParams(query) })
+    ),
+
+  /** CSV of every final photograph in the page's order, plus the server-suggested file name. */
+  exportFinalPhotographs: async () => {
+    const response = await Super_Sales.get<Blob>("/admin/photographs-final/export", { responseType: "blob" });
+    const disposition = String(response.headers["content-disposition"] ?? "");
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    return { blob: response.data, fileName: match ? decodeURIComponent(match[1]) : "DJMPC_2027_Photographs_Final.csv" };
+  },
+
+  /** CSV of every participant matching the filters (paging is ignored), plus the server-suggested file name. */
+  exportParticipants: async (filter: ParticipantFilter) => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { page, pageSize, ...filters } = filter;
+    const response = await Super_Sales.get<Blob>("/admin/participants/export", {
+      params: cleanParams(filters),
+      responseType: "blob",
+    });
+    const disposition = String(response.headers["content-disposition"] ?? "");
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    return { blob: response.data, fileName: match ? decodeURIComponent(match[1]) : "DJMPC_2027_Participants.csv" };
+  },
 
   // Users
   getUsers: async (filter: UserFilter) =>
@@ -35,6 +76,10 @@ export const adminService = {
     await Super_Sales.patch(`/admin/users/${id(userId)}/active`, { isActive });
   },
 
+  /** Participants tab bulk action (participant accounts only; staff ids are skipped by the server). */
+  bulkSetUserActive: async (body: BulkSetUserActiveRequest) =>
+    unwrap(await Super_Sales.patch<ApiResponse<BulkSetUserActiveResult>>("/admin/users/active", body)),
+
   createStaff: async (body: CreateStaffRequest) =>
     unwrap(await Super_Sales.post<ApiResponse<AdminUser>>("/admin/staff", body)),
 
@@ -45,18 +90,9 @@ export const adminService = {
   getPhoto: async (photoId: string) =>
     unwrap(await Super_Sales.get<ApiResponse<AdminPhoto>>(`/admin/photos/${id(photoId)}`)),
 
-  reviewPhoto: async (photoId: string, body: ReviewPhotoRequest) =>
-    unwrap(await Super_Sales.put<ApiResponse<AdminPhoto>>(`/admin/photos/${id(photoId)}/review`, body)),
-
-  bulkReview: async (body: BulkReviewRequest) =>
-    unwrap(await Super_Sales.put<ApiResponse<BulkReviewResult>>("/admin/photos/review", body)),
-
-  finalizeSelection: async (theme?: PhotoTheme) =>
-    unwrap(
-      await Super_Sales.post<ApiResponse<FinalizeSelectionResult>>("/admin/photos/finalize-selection", null, {
-        params: cleanParams({ theme }),
-      })
-    ),
+  /** Permanently deletes one photograph (record, jury scores, image files); the contestant is kept. */
+  deletePhoto: async (photoId: string) =>
+    unwrap(await Super_Sales.delete<ApiResponse<DeletePhotoResult>>(`/admin/photos/${id(photoId)}`)),
 
   // Settings / workflow
   getSettings: async () => unwrap(await Super_Sales.get<ApiResponse<ContestSettings>>("/admin/settings")),

@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { createApiThunk } from "../createAppAsyncThunk";
+import { createApiThunk, createCachedApiThunk } from "../createAppAsyncThunk";
 import { isLogout } from "../sessionActions";
 import { evaluationService } from "../../services/evaluationService";
 import type {
@@ -30,9 +30,9 @@ const initialState: EvaluationState = {
   saving: false,
 };
 
-export const fetchJuryStatus = createApiThunk("evaluation/juries", () => evaluationService.getJuryStatus());
-export const fetchScores = createApiThunk("evaluation/scores", (filter: ScoreFilter) => evaluationService.getScores(filter));
-export const fetchRankings = createApiThunk("evaluation/rankings", (theme: PhotoTheme | undefined) =>
+export const fetchJuryStatus = createCachedApiThunk("evaluation/juries", () => evaluationService.getJuryStatus());
+export const fetchScores = createCachedApiThunk("evaluation/scores", (filter: ScoreFilter) => evaluationService.getScores(filter));
+export const fetchRankings = createCachedApiThunk("evaluation/rankings", (theme: PhotoTheme | undefined) =>
   evaluationService.getRankings(theme)
 );
 export const exportRankings = createApiThunk("evaluation/export", (theme: PhotoTheme | undefined) =>
@@ -40,7 +40,7 @@ export const exportRankings = createApiThunk("evaluation/export", (theme: PhotoT
 );
 export const publishResults = createApiThunk("evaluation/publish", () => evaluationService.publish());
 export const unpublishResults = createApiThunk("evaluation/unpublish", () => evaluationService.unpublish());
-export const fetchPublishedResults = createApiThunk("evaluation/publicResults", () =>
+export const fetchPublishedResults = createCachedApiThunk("evaluation/publicResults", () =>
   evaluationService.getPublishedResults()
 );
 

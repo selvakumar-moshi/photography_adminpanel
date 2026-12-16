@@ -1,7 +1,7 @@
-import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { createAppAsyncThunk } from "../createAppAsyncThunk";
 import { authService } from "../../services/authService";
-import { getErrorMessage } from "../../utils/apiError";
+import { getApiFailure, getErrorMessage, type ApiFailure } from "../../utils/apiError";
 import { session } from "../../utils/session";
 import type {
   AuthResponse,
@@ -42,13 +42,17 @@ export const login = createAppAsyncThunk("auth/login", async (body: LoginRequest
   }
 });
 
-export const register = createAppAsyncThunk("auth/register", async (body: RegisterRequest, { rejectWithValue }) => {
-  try {
-    return persist(await authService.register(body));
-  } catch (e) {
-    return rejectWithValue(getErrorMessage(e));
+/** Rejects with an ApiFailure (not just a message) so the registration form can show server errors per field. */
+export const register = createAsyncThunk<AuthResponse, RegisterRequest, { rejectValue: ApiFailure }>(
+  "auth/register",
+  async (body, { rejectWithValue }) => {
+    try {
+      return persist(await authService.register(body));
+    } catch (e) {
+      return rejectWithValue(getApiFailure(e));
+    }
   }
-});
+);
 
 export const forgotPassword = createAppAsyncThunk(
   "auth/forgotPassword",
@@ -83,10 +87,14 @@ export const changePassword = createAppAsyncThunk(
   }
 );
 
-/** Always clears the local session, even if the API call fails. */
-export const logout = createAppAsyncThunk("auth/logout", async () => {
+/**
+ * Always clears the local session, even if the API call fails.
+ * `{ localOnly: true }` skips the server call: used after a password change, when the server has
+ * already ended the session (calling it with the old token would just be rejected).
+ */
+export const logout = createAppAsyncThunk("auth/logout", async (options: { localOnly?: boolean } | void) => {
   try {
-    await authService.logout();
+    if (!options?.localOnly) await authService.logout();
   } catch {
     /* token may already be expired — ignore */
   } finally {

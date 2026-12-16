@@ -17,11 +17,16 @@ export const ROUTES = {
 
   // Admin
   adminDashboard: "/admin/dashboard",
+  adminParticipants: "/admin/participants",
   adminUsers: "/admin/users",
   adminUserDetail: "/admin/users/:id",
   adminPhotos: "/admin/photos",
+  adminPhotographsFinal: "/admin/photographs-final",
   adminEvaluation: "/admin/evaluation",
   adminSettings: "/admin/settings",
+
+  // Process Admin (photograph screening)
+  processAdminDashboard: "/process-admin/dashboard",
 
   // Jury
   juryDashboard: "/jury/dashboard",

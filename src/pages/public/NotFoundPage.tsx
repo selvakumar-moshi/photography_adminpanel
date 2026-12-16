@@ -1,17 +1,20 @@
-import { Button, Result } from "antd";
+import { Button } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useAppSelector } from "../../app/hooks";
-import { homePathFor } from "../../utils/navigation";
+import { ValidatePermission } from "../../utils/validatePermission";
 
 const NotFoundPage = () => {
   const navigate = useNavigate();
-  const { user, requiresInitialPhotoUpload } = useAppSelector((s) => s.auth);
+  const auth = useAppSelector((s) => s.auth);
   return (
-    <Result
-      status="404"
-      title="Page not found"
-      extra={<Button type="primary" onClick={() => navigate(homePathFor(user, requiresInitialPhotoUpload))}>Go Home</Button>}
-    />
+    <div className="not-found">
+      <div className="not-found-code">404</div>
+      <h1>Out of frame</h1>
+      <p>The page you&rsquo;re looking for doesn&rsquo;t exist or has moved.</p>
+      <Button type="primary" size="large" onClick={() => navigate(ValidatePermission.getPostLoginLandingPath(auth))}>
+        Back to safety
+      </Button>
+    </div>
   );
 };
 

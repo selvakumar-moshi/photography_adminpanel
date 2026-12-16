@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { App, Button, Flex, Image, Popconfirm, Select, Table, Tabs, Tag } from "antd";
-import { DownloadOutlined, ReloadOutlined, SendOutlined, StopOutlined, TrophyOutlined } from "@ant-design/icons";
+import { useEffect, useState } from "react";
+import { App, Button, Card, Col, Flex, Popconfirm, Progress, Row, Select, Spin, Table, Tabs, Tooltip } from "antd";
+import { CheckCircleFilled, DownloadOutlined, EyeInvisibleOutlined, LockOutlined, ReloadOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
+import RankBadge from "../../components/common/RankBadge";
 import ThemeSelect from "../../components/common/ThemeSelect";
-import { ThemeTag } from "../../components/common/Tags";
+import UserAvatar from "../../components/common/UserAvatar";
+import { EntryCodeTag, Pill, ThemeTag } from "../../components/common/Tags";
+import TableThumb from "../../components/photo/TableThumb";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchSettings } from "../../app/slices/adminSlice";
+import { invalidateApiCache } from "../../app/createAppAsyncThunk";
 import {
   exportRankings,
   fetchJuryStatus,
@@ -18,6 +22,47 @@ import { DEFAULT_PAGE_SIZE } from "../../constants/app";
 import { downloadBlob } from "../../utils/download";
 import { formatDateTime, formatScore } from "../../utils/format";
 import type { JuryScoreDetail, JuryStatus, PhotoScoreSummary, PhotoTheme, ScoreFilter } from "../../services/types";
+import { showApiError } from "../../utils/apiError";
+
+const JuryStatusCard = ({ jury }: { jury: JuryStatus }) => {
+  const percent = jury.totalToScore ? Math.round((jury.scoredCount / jury.totalToScore) * 100) : 0;
+  return (
+    <Card variant="borderless" className={`jury-card${jury.isFinalSubmitted ? " is-final" : ""}`}>
+      <Flex gap={16} align="center">
+        <Progress
+          type="circle"
+          size={76}
+          percent={percent}
+          strokeColor={jury.isFinalSubmitted ? "#2f7d5b" : "#c9a24b"}
+          format={() => (jury.isFinalSubmitted ? <CheckCircleFilled style={{ color: "#2f7d5b" }} /> : `${percent}%`)}
+        />
+        <div className="jury-card-info">
+          <div className="eyebrow">Jury {jury.juryNumber}</div>
+          {jury.assigned ? (
+            <>
+              <div className="jury-card-name">{jury.juryName}</div>
+              <div className="cell-sub">{jury.email}</div>
+            </>
+          ) : (
+            <div className="jury-card-name muted-text">Not assigned</div>
+          )}
+        </div>
+      </Flex>
+      <div className="jury-card-foot">
+        <span>
+          <strong>{jury.scoredCount}</strong> / {jury.totalToScore} scored
+        </span>
+        {jury.isFinalSubmitted ? (
+          <Pill color="#2f7d5b" icon={<LockOutlined />}>Submitted {formatDateTime(jury.finalSubmittedAt)}</Pill>
+        ) : jury.assigned ? (
+          <Pill color="#b7791f">In progress</Pill>
+        ) : (
+          <Pill color="#8a8577">Awaiting assignment</Pill>
+        )}
+      </div>
+    </Card>
+  );
+};
 
 const EvaluationPage = () => {
   const { message } = App.useApp();
@@ -28,18 +73,29 @@ const EvaluationPage = () => {
   const [rankTheme, setRankTheme] = useState<PhotoTheme | undefined>();
   const [scoreFilter, setScoreFilter] = useState<ScoreFilter>({ page: 1, pageSize: DEFAULT_PAGE_SIZE });
 
-  const loadJuries = useCallback(() => {
-    dispatch(fetchJuryStatus()).unwrap().catch((e) => message.error(String(e)));
-    dispatch(fetchSettings());
-  }, [dispatch, message]);
+  // Jury members submit from their own sessions, which cannot clear this browser's request cache: start from fresh
+  // data on entering the page, and Refresh reloads every tab (jury status, individual scores, rankings).
+  const [refreshKey, setRefreshKey] = useState(0);
+  const refresh = () => {
+    invalidateApiCache("evaluation/");
+    setRefreshKey((k) => k + 1);
+  };
 
-  useEffect(loadJuries, [loadJuries]);
+  // Declared before the loading effects, so it runs first when the page opens.
   useEffect(() => {
-    dispatch(fetchRankings(rankTheme)).unwrap().catch((e) => message.error(String(e)));
-  }, [dispatch, rankTheme, message]);
+    invalidateApiCache("evaluation/");
+  }, []);
+
   useEffect(() => {
-    dispatch(fetchScores(scoreFilter)).unwrap().catch((e) => message.error(String(e)));
-  }, [dispatch, scoreFilter, message]);
+    dispatch(fetchJuryStatus()).unwrap().catch(showApiError(message));
+    dispatch(fetchSettings());
+  }, [dispatch, message, refreshKey]);
+  useEffect(() => {
+    dispatch(fetchRankings(rankTheme)).unwrap().catch(showApiError(message));
+  }, [dispatch, rankTheme, message, refreshKey]);
+  useEffect(() => {
+    dispatch(fetchScores(scoreFilter)).unwrap().catch(showApiError(message));
+  }, [dispatch, scoreFilter, message, refreshKey]);
 
   const allFinal = juries.length > 0 && juries.every((j) => j.isFinalSubmitted);
 
@@ -65,20 +121,23 @@ const EvaluationPage = () => {
   return (
     <>
       <PageHeader
-        title="Jury Evaluation"
-        subtitle="Scores from all juries, combined rankings and results"
+        eyebrow="Judging"
+        title="Jury evaluation"
+        subtitle="Follow each jury member, review individual scores and publish the final rankings."
         extra={
           <>
-            <Button icon={<ReloadOutlined />} onClick={loadJuries}>Refresh</Button>
+            <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
             {settings?.resultsPublished ? (
               <Popconfirm title="Hide published results?" onConfirm={() => handlePublish(false)}>
                 <Button icon={<StopOutlined />} loading={saving}>Unpublish Results</Button>
               </Popconfirm>
             ) : (
-              <Popconfirm title="Publish final results publicly?" onConfirm={() => handlePublish(true)} disabled={!allFinal}>
-                <Button type="primary" icon={<SendOutlined />} disabled={!allFinal} loading={saving}>
-                  Publish Results
-                </Button>
+              <Popconfirm title="Publish final results publicly?" description="Winners become visible on the public results page." onConfirm={() => handlePublish(true)} disabled={!allFinal}>
+                <Tooltip title={!allFinal ? "Available once all three juries have submitted their final evaluation" : undefined}>
+                  <Button type="primary" className="btn-gold-solid" icon={<SendOutlined />} disabled={!allFinal} loading={saving}>
+                    Publish results
+                  </Button>
+                </Tooltip>
               </Popconfirm>
             )}
           </>
@@ -86,29 +145,21 @@ const EvaluationPage = () => {
       />
 
       <Tabs
+        className="page-tabs"
         items={[
           {
             key: "juries",
             label: "Jury Status",
             children: (
-              <Table<JuryStatus>
-                rowKey="juryNumber"
-                loading={loading.juries}
-                dataSource={juries}
-                pagination={false}
-                scroll={{ x: 700 }}
-                columns={[
-                  { title: "Jury", dataIndex: "juryNumber", render: (n) => <Tag color="purple">Jury {n}</Tag> },
-                  { title: "Name", dataIndex: "juryName", render: (v, j) => (j.assigned ? v : <Tag color="red">Not assigned</Tag>) },
-                  { title: "Email", dataIndex: "email", render: (v) => v ?? "—" },
-                  { title: "Progress", render: (_, j) => `${j.scoredCount} / ${j.totalToScore}` },
-                  {
-                    title: "Final Submission",
-                    render: (_, j) =>
-                      j.isFinalSubmitted ? <Tag color="green">Submitted {formatDateTime(j.finalSubmittedAt)}</Tag> : <Tag>Pending</Tag>,
-                  },
-                ]}
-              />
+              <Spin spinning={loading.juries}>
+                <Row gutter={[20, 20]}>
+                  {juries.map((j) => (
+                    <Col key={j.juryNumber} xs={24} md={12} xl={8}>
+                      <JuryStatusCard jury={j} />
+                    </Col>
+                  ))}
+                </Row>
+              </Spin>
             ),
           },
           {
@@ -116,6 +167,9 @@ const EvaluationPage = () => {
             label: "Individual Scores",
             children: (
               <>
+                <p className="muted-text" style={{ marginTop: 0 }}>
+                  Scores appear here once a jury member submits the final evaluation; marks still being worked on are not shown.
+                </p>
                 <Flex gap={12} wrap style={{ marginBottom: 16 }}>
                   <ThemeSelect allowClear placeholder="All themes" style={{ width: 160 }} onChange={(theme) => setScoreFilter((f) => ({ ...f, theme, page: 1 }))} />
                   <Select<number | undefined>
@@ -127,9 +181,11 @@ const EvaluationPage = () => {
                   />
                 </Flex>
                 <Table<JuryScoreDetail>
+                  className="data-table"
                   rowKey="scoreId"
                   loading={loading.scores}
                   dataSource={scores?.items ?? []}
+                  locale={{ emptyText: "No submitted jury evaluations yet" }}
                   scroll={{ x: 900 }}
                   pagination={{
                     current: scores?.page ?? scoreFilter.page,
@@ -139,12 +195,36 @@ const EvaluationPage = () => {
                     onChange: (page, pageSize) => setScoreFilter((f) => ({ ...f, page, pageSize })),
                   }}
                   columns={[
-                    { title: "Photo", dataIndex: "photoTitle" },
+                    {
+                      title: "Photo",
+                      dataIndex: "entryCode",
+                      render: (code: string | null | undefined, r) => (
+                        <div>
+                          {r.photoTitle && <div className="cell-title">{r.photoTitle}</div>}
+                          {code && <EntryCodeTag code={code} />}
+                        </div>
+                      ),
+                    },
                     { title: "Theme", dataIndex: "theme", render: (t) => <ThemeTag theme={t} /> },
-                    { title: "Jury", dataIndex: "juryNumber", render: (n, r) => `Jury ${n} (${r.juryName})` },
-                    { title: "Score", dataIndex: "score", render: formatScore },
-                    { title: "Comments", dataIndex: "comments", render: (v) => v ?? "—" },
-                    { title: "Final", dataIndex: "isFinal", render: (v: boolean) => (v ? <Tag color="green">Final</Tag> : <Tag>Draft</Tag>) },
+                    {
+                      title: "Jury",
+                      dataIndex: "juryNumber",
+                      render: (n, r) => (
+                        <Flex gap={8} align="center">
+                          <UserAvatar name={r.juryName} size={26} />
+                          <span>
+                            {r.juryName} <span className="muted-text">· Jury {n}</span>
+                          </span>
+                        </Flex>
+                      ),
+                    },
+                    { title: "Score", dataIndex: "score", render: (v) => <span className="score-total">{formatScore(v)}</span> },
+                    { title: "Comments", dataIndex: "comments", render: (v) => v ?? <span className="muted-text">—</span> },
+                    {
+                      title: "State",
+                      dataIndex: "isFinal",
+                      render: (v: boolean) => (v ? <Pill color="#2f7d5b" icon={<LockOutlined />}>Final</Pill> : <Pill color="#8a8577">Draft</Pill>),
+                    },
                     { title: "Updated", render: (_, r) => formatDateTime(r.updatedAt ?? r.createdAt) },
                   ]}
                 />
@@ -156,6 +236,9 @@ const EvaluationPage = () => {
             label: "Combined Scores & Rankings",
             children: (
               <>
+                <p className="muted-text" style={{ marginTop: 0 }}>
+                  Overall marks count only the scores of jury members who have submitted their final evaluation.
+                </p>
                 <Flex gap={12} wrap style={{ marginBottom: 16 }}>
                   <ThemeSelect allowClear placeholder="All themes" style={{ width: 160 }} value={rankTheme} onChange={setRankTheme} />
                   <Button icon={<DownloadOutlined />} onClick={handleExport} loading={saving}>
@@ -163,6 +246,7 @@ const EvaluationPage = () => {
                   </Button>
                 </Flex>
                 <Table<PhotoScoreSummary>
+                  className="data-table"
                   rowKey="photoId"
                   loading={loading.rankings}
                   dataSource={rankings}
@@ -173,19 +257,35 @@ const EvaluationPage = () => {
                     {
                       title: "Rank",
                       dataIndex: "rank",
-                      render: (r: number, row) => (row.isWinner ? <Tag icon={<TrophyOutlined />} color="gold">#{r}</Tag> : `#${r}`),
+                      width: 90,
+                      render: (r: number, row) => <RankBadge rank={r} winner={row.isWinner} />,
                     },
                     {
-                      title: "Photo",
-                      dataIndex: "imageUrl",
-                      render: (url: string, row) => <Image src={url} alt={row.title} width={72} height={48} style={{ objectFit: "cover", borderRadius: 4 }} />,
+                      title: "Photograph",
+                      dataIndex: "entryCode",
+                      render: (code: string | null | undefined, row) => (
+                        <Flex gap={12} align="center">
+                          <TableThumb photo={row} alt={row.title || code || "Photograph"} />
+                          <div>
+                            {row.title && <div className="cell-title">{row.title}</div>}
+                            {code && <EntryCodeTag code={code} />}
+                            {row.identityRevealed ? (
+                              <div className="cell-sub">
+                                {[row.photographerName, row.contestantNumber, row.country].filter(Boolean).join(" · ")}
+                              </div>
+                            ) : (
+                              <div className="cell-sub">
+                                <EyeInvisibleOutlined /> Photographer hidden until all juries submit
+                              </div>
+                            )}
+                          </div>
+                        </Flex>
+                      ),
                     },
-                    { title: "Title", dataIndex: "title" },
-                    { title: "Photographer", dataIndex: "photographerName" },
                     { title: "Jury 1", dataIndex: "jury1Score", render: formatScore },
                     { title: "Jury 2", dataIndex: "jury2Score", render: formatScore },
                     { title: "Jury 3", dataIndex: "jury3Score", render: formatScore },
-                    { title: "Total", dataIndex: "totalScore", render: (v) => <strong>{formatScore(v)}</strong> },
+                    { title: "Total", dataIndex: "totalScore", render: (v) => <span className="score-total">{formatScore(v)}</span> },
                     { title: "Average", dataIndex: "averageScore", render: formatScore },
                   ]}
                 />

@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { createApiThunk } from "../createAppAsyncThunk";
+import { createApiThunk, createCachedApiThunk } from "../createAppAsyncThunk";
 import { isLogout } from "../sessionActions";
 import { juryService } from "../../services/juryService";
 import type { JuryPhoto, JuryPhotoFilter, JuryProgress, PagedResult, SaveScoreRequest } from "../../services/types";
@@ -18,8 +18,8 @@ const initialState: JuryState = {
   saving: false,
 };
 
-export const fetchJuryProgress = createApiThunk("jury/progress", () => juryService.getProgress());
-export const fetchJuryPhotos = createApiThunk("jury/photos", (filter: JuryPhotoFilter) => juryService.getPhotos(filter));
+export const fetchJuryProgress = createCachedApiThunk("jury/progress", () => juryService.getProgress());
+export const fetchJuryPhotos = createCachedApiThunk("jury/photos", (filter: JuryPhotoFilter) => juryService.getPhotos(filter));
 export const saveScore = createApiThunk(
   "jury/saveScore",
   ({ photoId, body }: { photoId: string; body: SaveScoreRequest }) => juryService.saveScore(photoId, body)

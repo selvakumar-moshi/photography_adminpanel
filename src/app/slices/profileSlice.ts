@@ -1,5 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { createAppAsyncThunk } from "../createAppAsyncThunk";
+import { createAppAsyncThunk, createCachedApiThunk } from "../createAppAsyncThunk";
 import { profileService } from "../../services/profileService";
 import { getErrorMessage } from "../../utils/apiError";
 import type { UpdateProfileRequest, UserDashboard, UserProfile } from "../../services/types";
@@ -14,13 +14,7 @@ interface ProfileState {
 
 const initialState: ProfileState = { profile: null, dashboard: null, loading: false, saving: false };
 
-export const fetchProfile = createAppAsyncThunk("profile/fetch", async (_: void, { rejectWithValue }) => {
-  try {
-    return await profileService.getProfile();
-  } catch (e) {
-    return rejectWithValue(getErrorMessage(e));
-  }
-});
+export const fetchProfile = createCachedApiThunk("profile/fetch", () => profileService.getProfile());
 
 export const updateProfile = createAppAsyncThunk(
   "profile/update",
@@ -33,13 +27,8 @@ export const updateProfile = createAppAsyncThunk(
   }
 );
 
-export const fetchUserDashboard = createAppAsyncThunk("profile/dashboard", async (_: void, { rejectWithValue }) => {
-  try {
-    return await profileService.getDashboard();
-  } catch (e) {
-    return rejectWithValue(getErrorMessage(e));
-  }
-});
+/** Also fills the photo list (photoSlice listens for it), so participant pages need just this one call. */
+export const fetchUserDashboard = createCachedApiThunk("profile/dashboard", () => profileService.getDashboard());
 
 const profileSlice = createSlice({
   name: "profile",
