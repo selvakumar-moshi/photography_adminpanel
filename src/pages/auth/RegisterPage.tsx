@@ -18,7 +18,6 @@ import {
   EMAIL_PATTERN,
   callingCodeOf,
   isValidMobileNumber,
-  isValidZipcode,
   latestEligibleBirthDate,
   normalizeEmail,
   passwordProblems,
@@ -73,8 +72,6 @@ const RegisterPage = () => {
   const loading = useAppSelector((s) => s.auth.loading);
   const [form] = Form.useForm<RegisterFormValues>();
 
-  const country = Form.useWatch("country", form);
-  const countryCode = countryCodeOf(country);
   const honours = Form.useWatch("photographicHonours", form) ?? [];
   const mobileCountryCode = Form.useWatch("mobileCountryCode", form);
 
@@ -107,14 +104,13 @@ const RegisterPage = () => {
     if (!available) throw new Error(REGISTRATION.emailExistsMessage);
   };
 
-  // ── Country drives the default calling code and the zipcode format ──
+  // ── Country drives the default calling code (the zipcode is free-form for every country) ──
   const onCountryChange = (name: string) => {
     const code = countryCodeOf(name);
     if (code && callingCodeOf(code) && !form.isFieldTouched("mobileCountryCode")) {
       form.setFieldsValue({ mobileCountryCode: code });
     }
-    const filled = (["zipcode", "mobileNumber"] as const).filter((f) => form.getFieldValue(f));
-    if (filled.length) void form.validateFields([...filled]).catch(() => undefined);
+    if (form.getFieldValue("mobileNumber")) void form.validateFields(["mobileNumber"]).catch(() => undefined);
   };
 
   // ── Submit (guarded against double submission) ──
@@ -350,17 +346,12 @@ const RegisterPage = () => {
               <Form.Item
                 name="zipcode"
                 label="Zipcode"
-                dependencies={["country"]}
                 normalize={(v?: string) => v?.toUpperCase()}
+                // Open to international participants: any postal / ZIP code format, whatever the country.
+                // Only required (not blank, not spaces only) and the field length.
                 rules={[
                   { required: true, whitespace: true, message: "Enter your zipcode." },
                   { max: max.zipcode, message: `Zipcode cannot exceed ${max.zipcode} characters.` },
-                  {
-                    validator: (_, v?: string) =>
-                      !v?.trim() || isValidZipcode(countryCode, v)
-                        ? Promise.resolve()
-                        : Promise.reject(new Error(country ? `Enter a valid zipcode for ${country}.` : "Enter a valid zipcode.")),
-                  },
                 ]}
               >
                 <Input maxLength={max.zipcode} autoComplete="postal-code" />

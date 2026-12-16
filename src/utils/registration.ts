@@ -2,8 +2,6 @@ import dayjs, { type Dayjs } from "dayjs";
 import { getName } from "country-list";
 // "mobile" metadata: isValidPhoneNumber() accepts mobile numbers only (same rule as the backend, libphonenumber MOBILE / FIXED_LINE_OR_MOBILE)
 import { getCountries, getCountryCallingCode, isValidPhoneNumber, type CountryCode } from "libphonenumber-js/mobile";
-import { getCountryByCode, validatePostalCode } from "postal-code-checker";
-import { postcodeValidator, postcodeValidatorExistsForCountry } from "postcode-validator";
 import { REGISTRATION } from "../constants/app";
 
 /** Helpers for the contestant registration form. Rules mirror the backend RegisterRequest. */
@@ -37,20 +35,6 @@ export const callingCodeOf = (region?: string | null) => (region ? callingCodeBy
 export const isValidMobileNumber = (region: string | undefined, digits: string) => {
   if (!region || !/^\d{4,17}$/.test(digits)) return false;
   return isValidPhoneNumber(digits, region as CountryCode);
-};
-
-/**
- * Zipcode: the general 3–12 character format (letters, digits, inner spaces/hyphens), plus the
- * country's own format when one is known (postcode-validator, then postal-code-checker).
- */
-export const isValidZipcode = (countryCode: string | undefined, value: string) => {
-  const v = value.trim();
-  if (!REGISTRATION.zipcode.test(v)) return false;
-  if (!countryCode) return true;
-  if (postcodeValidatorExistsForCountry(countryCode)) return postcodeValidator(v, countryCode);
-  const info = getCountryByCode(countryCode);
-  if (info && !info.isGenericRegex) return validatePostalCode(countryCode, v);
-  return true;
 };
 
 /** Same pattern as backend RegistrationRules.Email: local@domain.tld, no spaces, one @. */

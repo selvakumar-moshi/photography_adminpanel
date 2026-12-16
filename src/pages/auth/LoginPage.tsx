@@ -7,6 +7,7 @@ import { login } from "../../app/slices/authSlice";
 import { ROUTES } from "../../constants/routes";
 import { ValidatePermission } from "../../utils/validatePermission";
 import type { LoginRequest } from "../../services/types";
+import { useRegistrationWindow } from "../../hooks/useRegistrationWindow";
 
 const LoginPage = () => {
   const { message } = App.useApp();
@@ -16,6 +17,9 @@ const LoginPage = () => {
   const loading = useAppSelector((s) => s.auth.loading);
   // Shown under the form: the server's "Email address is incorrect." / "Password is incorrect." message.
   const [loginError, setLoginError] = useState<string | null>(null);
+  // Contestants may sign in only within the registration period set in Admin → Settings (the backend
+  // enforces it); staff accounts can always sign in, so the form stays.
+  const { period, isClosed } = useRegistrationWindow();
 
   const onFinish = async (values: LoginRequest) => {
     setLoginError(null);
@@ -36,6 +40,10 @@ const LoginPage = () => {
         <h2>Welcome!</h2>
         <p>Sign in to access your account.</p>
       </div>
+      {period && isClosed && (
+        // Only the status message; staff sign-in is not mentioned (it is unaffected).
+        <Alert type="warning" showIcon title={period.message} style={{ marginBottom: 20 }} />
+      )}
       {/* Arrived here right after changing the password (the old session was ended). */}
       {(location.state as { passwordChanged?: boolean } | null)?.passwordChanged && !loginError && (
         <Alert
@@ -79,10 +87,14 @@ const LoginPage = () => {
           Sign in
         </Button>
 
-        <Divider plain className="auth-divider">New to the contest?</Divider>
-        <Button block onClick={() => navigate(ROUTES.register)}>
-          Register Now
-        </Button>
+        {!isClosed && (
+          <>
+            <Divider plain className="auth-divider">New to the contest?</Divider>
+            <Button block onClick={() => navigate(ROUTES.register)}>
+              Register Now
+            </Button>
+          </>
+        )}
       </Form>
     </>
   );

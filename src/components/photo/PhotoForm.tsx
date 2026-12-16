@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Alert, Button, Col, Flex, Form, Image, Input, Radio, Row, Upload, type UploadFile } from "antd";
 import { InboxOutlined } from "@ant-design/icons";
 import ThemeSelect from "../common/ThemeSelect";
 import CountrySelect from "../common/CountrySelect";
 import { UPLOAD_RULES } from "../../constants/app";
 import { validateImageFile } from "../../utils/fileValidation";
+import { focusFirstError as focusFirstErrorIn } from "../../utils/formFocus";
 import type { PhotoFormValues } from "../../services/types";
 
 interface PhotoFormProps {
@@ -21,6 +22,7 @@ interface PhotoFormProps {
 type FormFields = Omit<PhotoFormValues, "image">;
 
 const FILE_RULES_TEXT = `JPG / JPEG only · landscape or portrait · ${UPLOAD_RULES.minFileSizeMB}–${UPLOAD_RULES.maxFileSizeMB} MB`;
+const FILE_REQUIRED = "Please choose a photograph to upload.";
 const { max } = UPLOAD_RULES;
 
 /**
@@ -33,7 +35,13 @@ const PhotoForm = ({ mode, initialValues, currentImageUrl, submitting, submitTex
   const [fileError, setFileError] = useState<string | null>(null);
   const [checkingFile, setCheckingFile] = useState(false);
   const checkId = useRef(0); // only the most recently chosen file's check may update state
+  // Unique form name: Ant Design uses it as the <form> id, so the error focus finds this form's own fields.
+  const formName = `photo-form-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const hasAward = Form.useWatch("hasAward", form);
+
+  // After a failed submit, move to the first field in error, including the photograph picker
+  // (not an Ant Design form field, so the form's own scrollToFirstError would skip it).
+  const focusFirstError = useCallback(() => focusFirstErrorIn(document.getElementById(formName)), [formName]);
 
   const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => {
@@ -59,16 +67,27 @@ const PhotoForm = ({ mode, initialValues, currentImageUrl, submitting, submitTex
 
   const handleFinish = async (values: FormFields) => {
     if (checkingFile) return;
-    if (fileError) return; // a rejected replacement must not be silently ignored
+    if (fileError) {
+      focusFirstError(); // a rejected replacement must not be silently ignored
+      return;
+    }
     if (mode === "create" && !file) {
-      setFileError(fileError ?? "Please choose a photograph to upload.");
+      setFileError(FILE_REQUIRED);
+      focusFirstError();
       return;
     }
     await onSubmit({ ...values, awardDetails: values.hasAward ? values.awardDetails : undefined, image: file });
   };
 
+  // Some fields failed their rules: also flag a missing photograph now (not only after the rest is fixed),
+  // so every problem shows at once, then move to the first one.
+  const handleFinishFailed = () => {
+    if (mode === "create" && !file && !checkingFile && !fileError) setFileError(FILE_REQUIRED);
+    focusFirstError();
+  };
+
   return (
-    <Form<FormFields> form={form} layout="vertical" onFinish={handleFinish} requiredMark="optional">
+    <Form<FormFields> form={form} name={formName} layout="vertical" onFinish={handleFinish} onFinishFailed={handleFinishFailed} requiredMark="optional">
       <Form.Item name="theme" label="Theme" rules={[{ required: true, message: "Select a theme for the photograph" }]}>
         <ThemeSelect />
       </Form.Item>

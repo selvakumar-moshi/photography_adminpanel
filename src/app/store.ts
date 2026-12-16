@@ -3,6 +3,7 @@ import authReducer from "./slices/authSlice";
 import profileReducer from "./slices/profileSlice";
 import photoReducer from "./slices/photoSlice";
 import adminReducer from "./slices/adminSlice";
+import screeningReducer from "./slices/screeningSlice";
 import evaluationReducer from "./slices/evaluationSlice";
 import juryReducer from "./slices/jurySlice";
 import uiReducer from "./slices/uiSlice";
@@ -15,6 +16,7 @@ export const store = configureStore({
     profile: profileReducer,
     photos: photoReducer,
     admin: adminReducer,
+    screening: screeningReducer,
     evaluation: evaluationReducer,
     jury: juryReducer,
     ui: uiReducer,

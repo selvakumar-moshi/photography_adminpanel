@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { App, Button, Card, Col, Flex, Image, Popconfirm, Progress, Row, Select, Spin, Table, Tabs, Tooltip } from "antd";
+import { useEffect, useState } from "react";
+import { App, Button, Card, Col, Flex, Popconfirm, Progress, Row, Select, Spin, Table, Tabs, Tooltip } from "antd";
 import { CheckCircleFilled, DownloadOutlined, EyeInvisibleOutlined, LockOutlined, ReloadOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import RankBadge from "../../components/common/RankBadge";
 import ThemeSelect from "../../components/common/ThemeSelect";
 import UserAvatar from "../../components/common/UserAvatar";
 import { EntryCodeTag, Pill, ThemeTag } from "../../components/common/Tags";
+import TableThumb from "../../components/photo/TableThumb";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchSettings } from "../../app/slices/adminSlice";
+import { invalidateApiCache } from "../../app/createAppAsyncThunk";
 import {
   exportRankings,
   fetchJuryStatus,
@@ -71,18 +73,29 @@ const EvaluationPage = () => {
   const [rankTheme, setRankTheme] = useState<PhotoTheme | undefined>();
   const [scoreFilter, setScoreFilter] = useState<ScoreFilter>({ page: 1, pageSize: DEFAULT_PAGE_SIZE });
 
-  const loadJuries = useCallback(() => {
+  // Jury members submit from their own sessions, which cannot clear this browser's request cache: start from fresh
+  // data on entering the page, and Refresh reloads every tab (jury status, individual scores, rankings).
+  const [refreshKey, setRefreshKey] = useState(0);
+  const refresh = () => {
+    invalidateApiCache("evaluation/");
+    setRefreshKey((k) => k + 1);
+  };
+
+  // Declared before the loading effects, so it runs first when the page opens.
+  useEffect(() => {
+    invalidateApiCache("evaluation/");
+  }, []);
+
+  useEffect(() => {
     dispatch(fetchJuryStatus()).unwrap().catch(showApiError(message));
     dispatch(fetchSettings());
-  }, [dispatch, message]);
-
-  useEffect(loadJuries, [loadJuries]);
+  }, [dispatch, message, refreshKey]);
   useEffect(() => {
     dispatch(fetchRankings(rankTheme)).unwrap().catch(showApiError(message));
-  }, [dispatch, rankTheme, message]);
+  }, [dispatch, rankTheme, message, refreshKey]);
   useEffect(() => {
     dispatch(fetchScores(scoreFilter)).unwrap().catch(showApiError(message));
-  }, [dispatch, scoreFilter, message]);
+  }, [dispatch, scoreFilter, message, refreshKey]);
 
   const allFinal = juries.length > 0 && juries.every((j) => j.isFinalSubmitted);
 
@@ -113,7 +126,7 @@ const EvaluationPage = () => {
         subtitle="Follow each jury member, review individual scores and publish the final rankings."
         extra={
           <>
-            <Button icon={<ReloadOutlined />} onClick={loadJuries}>Refresh</Button>
+            <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
             {settings?.resultsPublished ? (
               <Popconfirm title="Hide published results?" onConfirm={() => handlePublish(false)}>
                 <Button icon={<StopOutlined />} loading={saving}>Unpublish Results</Button>
@@ -154,6 +167,9 @@ const EvaluationPage = () => {
             label: "Individual Scores",
             children: (
               <>
+                <p className="muted-text" style={{ marginTop: 0 }}>
+                  Scores appear here once a jury member submits the final evaluation; marks still being worked on are not shown.
+                </p>
                 <Flex gap={12} wrap style={{ marginBottom: 16 }}>
                   <ThemeSelect allowClear placeholder="All themes" style={{ width: 160 }} onChange={(theme) => setScoreFilter((f) => ({ ...f, theme, page: 1 }))} />
                   <Select<number | undefined>
@@ -169,6 +185,7 @@ const EvaluationPage = () => {
                   rowKey="scoreId"
                   loading={loading.scores}
                   dataSource={scores?.items ?? []}
+                  locale={{ emptyText: "No submitted jury evaluations yet" }}
                   scroll={{ x: 900 }}
                   pagination={{
                     current: scores?.page ?? scoreFilter.page,
@@ -219,6 +236,9 @@ const EvaluationPage = () => {
             label: "Combined Scores & Rankings",
             children: (
               <>
+                <p className="muted-text" style={{ marginTop: 0 }}>
+                  Overall marks count only the scores of jury members who have submitted their final evaluation.
+                </p>
                 <Flex gap={12} wrap style={{ marginBottom: 16 }}>
                   <ThemeSelect allowClear placeholder="All themes" style={{ width: 160 }} value={rankTheme} onChange={setRankTheme} />
                   <Button icon={<DownloadOutlined />} onClick={handleExport} loading={saving}>
@@ -245,7 +265,7 @@ const EvaluationPage = () => {
                       dataIndex: "entryCode",
                       render: (code: string | null | undefined, row) => (
                         <Flex gap={12} align="center">
-                          <Image src={row.imageUrl || undefined} alt={row.title || code || "Photograph"} width={72} height={52} className="table-thumb" />
+                          <TableThumb photo={row} alt={row.title || code || "Photograph"} />
                           <div>
                             {row.title && <div className="cell-title">{row.title}</div>}
                             {code && <EntryCodeTag code={code} />}

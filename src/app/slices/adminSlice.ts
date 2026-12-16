@@ -7,13 +7,16 @@ import type {
   AdminPhoto,
   AdminUser,
   AdminUserDetail,
-  BulkReviewRequest,
+  BulkSetUserActiveRequest,
   ContestSettings,
   CreateStaffRequest,
+  FinalPhotograph,
+  FinalPhotographQuery,
   PagedResult,
+  ParticipantFilter,
+  ParticipantFilterOptions,
+  ParticipantList,
   PhotoFilter,
-  PhotoTheme,
-  ReviewPhotoRequest,
   UpdateContestSettingsRequest,
   UserFilter,
 } from "../../services/types";
@@ -21,26 +24,53 @@ import type {
 interface AdminState {
   dashboard: AdminDashboard | null;
   users: PagedResult<AdminUser> | null;
+  participants: ParticipantList | null;
+  participantOptions: ParticipantFilterOptions | null;
+  finalPhotographs: PagedResult<FinalPhotograph> | null;
   userDetail: AdminUserDetail | null;
   photos: PagedResult<AdminPhoto> | null;
   settings: ContestSettings | null;
-  loading: { dashboard: boolean; users: boolean; userDetail: boolean; photos: boolean; settings: boolean };
+  loading: {
+    dashboard: boolean;
+    users: boolean;
+    participants: boolean;
+    finalPhotographs: boolean;
+    userDetail: boolean;
+    photos: boolean;
+    settings: boolean;
+  };
   saving: boolean;
 }
 
 const initialState: AdminState = {
   dashboard: null,
   users: null,
+  participants: null,
+  participantOptions: null,
+  finalPhotographs: null,
   userDetail: null,
   photos: null,
   settings: null,
-  loading: { dashboard: false, users: false, userDetail: false, photos: false, settings: false },
+  loading: { dashboard: false, users: false, participants: false, finalPhotographs: false, userDetail: false, photos: false, settings: false },
   saving: false,
 };
 
 // ── Thunks ─────────────────────────────────────────────
 export const fetchAdminDashboard = createCachedApiThunk("admin/dashboard", () => adminService.getDashboard());
 export const fetchUsers = createCachedApiThunk("admin/users", (filter: UserFilter) => adminService.getUsers(filter));
+export const fetchParticipants = createCachedApiThunk("admin/participants", (filter: ParticipantFilter) =>
+  adminService.getParticipants(filter)
+);
+export const fetchParticipantOptions = createCachedApiThunk("admin/participantOptions", (country: string | undefined) =>
+  adminService.getParticipantFilterOptions(country)
+);
+export const exportParticipants = createApiThunk("admin/exportParticipants", (filter: ParticipantFilter) =>
+  adminService.exportParticipants(filter)
+);
+export const fetchFinalPhotographs = createCachedApiThunk("admin/finalPhotographs", (query: FinalPhotographQuery) =>
+  adminService.getFinalPhotographs(query)
+);
+export const exportFinalPhotographs = createApiThunk("admin/exportFinalPhotographs", () => adminService.exportFinalPhotographs());
 export const fetchUserDetail = createCachedApiThunk("admin/userDetail", (id: string) => adminService.getUserDetail(id));
 export const setUserActive = createApiThunk(
   "admin/setUserActive",
@@ -49,21 +79,16 @@ export const setUserActive = createApiThunk(
     return { id, isActive };
   }
 );
+export const bulkSetUserActive = createApiThunk("admin/bulkSetUserActive", (body: BulkSetUserActiveRequest) =>
+  adminService.bulkSetUserActive(body)
+);
 export const createStaff = createApiThunk("admin/createStaff", (body: CreateStaffRequest) => adminService.createStaff(body));
 
 export const fetchAdminPhotos = createCachedApiThunk("admin/photos", (filter: PhotoFilter) => adminService.getPhotos(filter));
-export const reviewPhoto = createApiThunk(
-  "admin/reviewPhoto",
-  ({ id, body }: { id: string; body: ReviewPhotoRequest }) => adminService.reviewPhoto(id, body)
-);
 export const deleteAdminPhoto = createApiThunk("admin/deletePhoto", async (id: string) => {
   await adminService.deletePhoto(id);
   return id;
 });
-export const bulkReviewPhotos =createApiThunk("admin/bulkReview", (body: BulkReviewRequest) => adminService.bulkReview(body));
-export const finalizeSelection = createApiThunk("admin/finalizeSelection", (theme: PhotoTheme | undefined) =>
-  adminService.finalizeSelection(theme)
-);
 
 export const fetchSettings = createCachedApiThunk("admin/settings", () => adminService.getSettings());
 export const updateSettings = createApiThunk("admin/updateSettings", (body: UpdateContestSettingsRequest) =>
@@ -105,6 +130,30 @@ const adminSlice = createSlice({
         s.loading.users = false;
       })
 
+      .addCase(fetchParticipants.pending, (s) => {
+        s.loading.participants = true;
+      })
+      .addCase(fetchParticipants.fulfilled, (s, a) => {
+        s.loading.participants = false;
+        s.participants = a.payload;
+      })
+      .addCase(fetchParticipants.rejected, (s) => {
+        s.loading.participants = false;
+      })
+      .addCase(fetchFinalPhotographs.pending, (s) => {
+        s.loading.finalPhotographs = true;
+      })
+      .addCase(fetchFinalPhotographs.fulfilled, (s, a) => {
+        s.loading.finalPhotographs = false;
+        s.finalPhotographs = a.payload;
+      })
+      .addCase(fetchFinalPhotographs.rejected, (s) => {
+        s.loading.finalPhotographs = false;
+      })
+      .addCase(fetchParticipantOptions.fulfilled, (s, a) => {
+        s.participantOptions = a.payload;
+      })
+
       .addCase(fetchUserDetail.pending, (s) => {
         s.loading.userDetail = true;
       })
@@ -133,15 +182,6 @@ const adminSlice = createSlice({
         s.loading.photos = false;
       })
 
-      .addCase(reviewPhoto.fulfilled, (s, a) => {
-        if (s.photos) s.photos.items = s.photos.items.map((p) => (p.id === a.payload.id ? a.payload : p));
-        // The contestant page shows full details even during blind judging; the review response may be the
-        // blind version, so only the curation fields are taken from it there.
-        if (s.userDetail)
-          s.userDetail.photos = s.userDetail.photos.map((p) =>
-            p.id === a.payload.id ? { ...p, status: a.payload.status, reviewNotes: a.payload.reviewNotes, reviewedAt: a.payload.reviewedAt } : p
-          );
-      })
       // Drop the deleted photograph from whatever lists are on screen (pages also refetch afterwards).
       .addCase(deleteAdminPhoto.fulfilled, (s, a) => {
         if (s.photos?.items.some((p) => p.id === a.payload)) {
@@ -174,7 +214,7 @@ const adminSlice = createSlice({
       // Generic "saving" flag for all mutations
       .addMatcher(
         (a) =>
-          [setUserActive, createStaff, reviewPhoto, deleteAdminPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
+          [setUserActive, bulkSetUserActive, createStaff, deleteAdminPhoto, updateSettings, openJuryEvaluation].some(
             (t) => t.pending.match(a)
           ),
         (s) => {
@@ -183,7 +223,7 @@ const adminSlice = createSlice({
       )
       .addMatcher(
         (a) =>
-          [setUserActive, createStaff, reviewPhoto, deleteAdminPhoto, bulkReviewPhotos, finalizeSelection, updateSettings, openJuryEvaluation].some(
+          [setUserActive, bulkSetUserActive, createStaff, deleteAdminPhoto, updateSettings, openJuryEvaluation].some(
             (t) => t.fulfilled.match(a) || t.rejected.match(a)
           ),
         (s) => {

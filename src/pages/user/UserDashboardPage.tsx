@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type CSSProperties } from "react";
-import { Alert, App, Button, Skeleton } from "antd";
+import { App, Button, Skeleton } from "antd";
 import { ArrowRightOutlined, CameraOutlined, FieldTimeOutlined, PlusOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -57,17 +57,17 @@ const UserDashboardPage = () => {
       <section className="hero-banner">
         <div className="hero-banner-content">
           <div className="eyebrow eyebrow-accent">
-            Your entry{dashboard.profile.contestantNumber && <> · Contestant No. {dashboard.profile.contestantNumber}</>}
+            Your entry
           </div>
           <h1>Hi, {firstName}</h1>
           <p>
-            {dashboard.submissionOpen
-              ? "Your entry is open for changes. Add your strongest frames before the deadline."
-              : "Submissions are closed. Your photographs are with the contest office."}
+            {dashboard.uploadOpen && remaining > 0
+              ? "Your entry is open. Add your strongest frames before registration closes."
+              : "Share your creativity across different competition categories."}
           </p>
           <div className="hero-banner-actions">
             <Button type="primary" size="large" className="btn-on-dark" onClick={() => navigate(ROUTES.myPhotos)}>
-              {dashboard.submissionOpen && remaining > 0 ? "Add photographs" : "View my photographs"} <ArrowRightOutlined />
+              {dashboard.uploadOpen && remaining > 0 ? "Add photographs" : "View my photographs"} <ArrowRightOutlined />
             </Button>
           </div>
         </div>
@@ -95,13 +95,10 @@ const UserDashboardPage = () => {
           <FieldTimeOutlined /> Submissions close <strong>{formatDateTime(dashboard.submissionDeadline)}</strong>
         </div>
       )}
-      {!dashboard.submissionOpen && (
-        <Alert className="section-tight" type="info" showIcon title="The submission period is closed. Your photographs can no longer be changed." />
-      )}
 
       <div className="section-heading">
         <h3>Your entry by category</h3>
-        <span>Spread your work across categories to give the jury more to consider.</span>
+        <span>Spread your photographs across different categories.</span>
       </div>
       <div className="category-tiles">
         {THEMES.map((t) => {
@@ -118,7 +115,7 @@ const UserDashboardPage = () => {
                 <span className="category-tile-count">{inTheme.length}</span>
                 {inTheme.length === 0 && (
                   <span className="category-tile-empty">
-                    {dashboard.submissionOpen ? <PlusOutlined /> : <CameraOutlined />}
+                    {dashboard.uploadOpen && remaining > 0 ? <PlusOutlined /> : <CameraOutlined />}
                   </span>
                 )}
               </span>

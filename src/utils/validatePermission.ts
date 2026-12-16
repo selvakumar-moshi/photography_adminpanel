@@ -13,8 +13,8 @@ export interface AuthSnapshot {
 /** Current auth state from the store (used when a caller doesn't pass one). */
 const currentAuth = (): AuthSnapshot => store.getState().auth;
 
-/** Routes any signed-in role may open. */
-const SHARED_ROUTES: string[] = [ROUTES.changePassword, ROUTES.results];
+/** Signed-in Results page: Admin only (not offered to contestants, the Process Admin or the Jury). */
+const ADMIN_ONLY_SHARED_ROUTES: string[] = [ROUTES.changePassword, ROUTES.results];
 
 /**
  * Which routes each role may open (patterns, e.g. "/admin/users/:id").
@@ -25,20 +25,26 @@ const ROUTE_PERMISSIONS: Record<UserRole, string[]> = {
   User: [ROUTES.initialUpload, ROUTES.dashboard, ROUTES.myPhotos, ROUTES.profile, ROUTES.changePassword],
   Admin: [
     ROUTES.adminDashboard,
+    ROUTES.adminParticipants,
     ROUTES.adminUsers,
     ROUTES.adminUserDetail,
     ROUTES.adminPhotos,
+    ROUTES.adminPhotographsFinal,
     ROUTES.adminEvaluation,
     ROUTES.adminSettings,
-    ...SHARED_ROUTES,
+    ...ADMIN_ONLY_SHARED_ROUTES,
   ],
-  Jury: [ROUTES.juryDashboard, ROUTES.juryEvaluate, ...SHARED_ROUTES],
+  // Screening only: no Results page (an entered /results URL goes back to Screening).
+  ProcessAdmin: [ROUTES.processAdminDashboard, ROUTES.changePassword],
+  // Scoring only: no Results page (an entered /results URL goes back to the jury Overview).
+  Jury: [ROUTES.juryDashboard, ROUTES.juryEvaluate, ROUTES.changePassword],
 };
 
 /** Landing page per role (participants go to the first-upload page until they have uploaded). */
 const LANDING_BY_ROLE: Record<UserRole, string> = {
   User: ROUTES.dashboard,
   Admin: ROUTES.adminDashboard,
+  ProcessAdmin: ROUTES.processAdminDashboard,
   Jury: ROUTES.juryDashboard,
 };
 

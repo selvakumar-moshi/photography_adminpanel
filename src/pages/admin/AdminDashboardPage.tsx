@@ -1,21 +1,12 @@
 import { useCallback, useEffect } from "react";
-import { Alert, App, Button, Card, Col, Popconfirm, Row, Skeleton, Steps, Tooltip } from "antd";
-import {
-  ArrowRightOutlined,
-  CheckCircleOutlined,
-  CloseCircleOutlined,
-  FileImageOutlined,
-  HourglassOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  TeamOutlined,
-} from "@ant-design/icons";
+import { Alert, App, Button, Card, Col, Popconfirm, Row, Skeleton, Steps } from "antd";
+import { ArrowRightOutlined, FileImageOutlined, PlayCircleOutlined, ReloadOutlined, TeamOutlined, TrophyOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../components/common/PageHeader";
 import StatCard from "../../components/common/StatCard";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchAdminDashboard, openJuryEvaluation } from "../../app/slices/adminSlice";
-import { STATUS_COLORS, THEME_COLORS, THEME_DESCRIPTIONS, THEME_LABELS } from "../../constants/app";
+import { THEME_COLORS, THEME_DESCRIPTIONS, THEME_LABELS } from "../../constants/app";
 import { ROUTES } from "../../constants/routes";
 import { formatDateTime } from "../../utils/format";
 import type { ContestSettings, ThemeStats } from "../../services/types";
@@ -23,17 +14,17 @@ import { showApiError } from "../../utils/apiError";
 
 const pct = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
 
-/** Index of the active phase: 0 submissions, 1 curation, 2 jury, 3 results. */
+/** Index of the active phase: 0 submissions, 1 screening (Process Admin), 2 jury, 3 results. */
 const currentPhase = (s: ContestSettings) =>
   s.resultsPublished ? 3 : s.juryEvaluationOpen ? 2 : s.submissionWindowOpenNow ? 0 : 1;
 
 const ThemeCard = ({ stats }: { stats: ThemeStats }) => {
   const color = THEME_COLORS[stats.theme];
   const total = stats.totalSubmissions;
+  // Admin sees submissions and awards only; screening status belongs to the Process Admin.
   const segments = [
-    { key: "Selected", value: stats.selected, color: STATUS_COLORS.Selected },
-    { key: "Pending", value: stats.pending, color: "var(--border-strong)" },
-    { key: "Rejected", value: stats.rejected, color: STATUS_COLORS.Rejected },
+    { key: "With award", value: stats.withAward, color },
+    { key: "Without award", value: total - stats.withAward, color: "var(--border-strong)" },
   ];
   return (
     <Card className="theme-card" variant="borderless" style={{ ["--accent" as string]: color }}>
@@ -66,12 +57,6 @@ const ThemeCard = ({ stats }: { stats: ThemeStats }) => {
         ))}
       </div>
 
-      {stats.selectionLimit != null && (
-        <div className="theme-card-limit">
-          Selection limit <strong>{stats.selected}</strong> / {stats.selectionLimit}
-          {stats.selected > stats.selectionLimit && <span className="over-limit"> · over limit</span>}
-        </div>
-      )}
     </Card>
   );
 };
@@ -96,7 +81,7 @@ const AdminDashboardPage = () => {
   const handleOpenJury = async () => {
     try {
       await dispatch(openJuryEvaluation()).unwrap();
-      message.success("Jury evaluation opened. Pending photographs were marked Rejected.");
+      message.success("Jury evaluation opened.");
       load();
     } catch (err) {
       message.error(String(err));
@@ -104,6 +89,7 @@ const AdminDashboardPage = () => {
   };
 
   const total = dashboard?.totalSubmissions ?? 0;
+  const withAward = (dashboard?.themes ?? []).reduce((sum, t) => sum + t.withAward, 0);
   const phase = settings ? currentPhase(settings) : 0;
 
   return (
@@ -111,56 +97,56 @@ const AdminDashboardPage = () => {
       <PageHeader
         eyebrow="Contest Office"
         title={firstName ? `Welcome back, ${firstName}` : "Contest overview"}
-        subtitle="Live view of entries, curation and judging across all categories."
+        subtitle="Live view of participants, entries and judging across all themes."
         extra={
           <>
             <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>
               Refresh
             </Button>
             <Button type="primary" onClick={() => navigate(ROUTES.adminPhotos)}>
-              Review entries <ArrowRightOutlined />
+              Photographs <ArrowRightOutlined />
             </Button>
           </>
         }
       />
 
       <Row gutter={[20, 20]} className="section">
-        <Col xs={12} md={8} xl={5}>
+        <Col xs={24} md={8}>
           <StatCard title="Participants" value={dashboard?.totalParticipants ?? 0} icon={<TeamOutlined />} loading={initial} footer="Registered photographers" />
         </Col>
-        <Col xs={12} md={8} xl={5}>
-          <StatCard title="Submissions" value={total} icon={<FileImageOutlined />} color="#9a7425" loading={initial} footer="Across all categories" />
+        <Col xs={12} md={8}>
+          <StatCard title="Submissions" value={total} icon={<FileImageOutlined />} color="#9a7425" loading={initial} footer="Across all themes" />
         </Col>
-        <Col xs={12} md={8} xl={5}>
+        <Col xs={12} md={8}>
           <StatCard
-            title="Selected"
-            value={dashboard?.totalSelected ?? 0}
-            icon={<CheckCircleOutlined />}
-            color={STATUS_COLORS.Selected}
+            title="With award"
+            value={withAward}
+            icon={<TrophyOutlined />}
+            color="#2f6690"
             loading={initial}
-            footer={`${pct(dashboard?.totalSelected ?? 0, total)}% of submissions`}
+            footer={`${pct(withAward, total)}% of submissions`}
           />
         </Col>
-        <Col xs={12} md={12} xl={4}>
-          <StatCard
-            title="Rejected"
-            value={dashboard?.totalRejected ?? 0}
-            icon={<CloseCircleOutlined />}
-            color={STATUS_COLORS.Rejected}
-            loading={initial}
-            footer={`${pct(dashboard?.totalRejected ?? 0, total)}% of submissions`}
-          />
-        </Col>
-        <Col xs={24} md={12} xl={5}>
-          <StatCard
-            title="Awaiting review"
-            value={dashboard?.totalPending ?? 0}
-            icon={<HourglassOutlined />}
-            color="#b7791f"
-            loading={initial}
-            footer={dashboard?.totalPending ? "Needs a curator decision" : "All entries reviewed"}
-          />
-        </Col>
+      </Row>
+
+      <div className="section-heading">
+        <h3>Themes</h3>
+        <span>Submissions and awards by theme</span>
+      </div>
+      <Row gutter={[20, 20]} className="section">
+        {initial
+          ? [0, 1, 2].map((i) => (
+              <Col key={i} xs={24} md={12} xl={8}>
+                <Card variant="borderless" className="theme-card">
+                  <Skeleton active />
+                </Card>
+              </Col>
+            ))
+          : (dashboard?.themes ?? []).map((t) => (
+              <Col key={t.theme} xs={24} md={12} xl={8}>
+                <ThemeCard stats={t} />
+              </Col>
+            ))}
       </Row>
 
       <Card className="section phase-card" variant="borderless" title="Contest timeline">
@@ -175,11 +161,9 @@ const AdminDashboardPage = () => {
               items={[
                 {
                   title: "Submissions",
-                  description: settings.submissionWindowOpenNow
-                    ? `Open${settings.submissionDeadline ? ` · closes ${formatDateTime(settings.submissionDeadline)}` : ""}`
-                    : "Closed",
+                  description: settings.submissionWindowOpenNow ? "Open" : "Closed",
                 },
-                { title: "Curation", description: `${dashboard?.totalPending ?? 0} awaiting review` },
+                { title: "Screening", description: "Select / reject by the Process Admin" },
                 {
                   title: "Jury evaluation",
                   description: settings.juryEvaluationOpen ? `Opened ${formatDateTime(settings.juryEvaluationOpenedAt)}` : "Not started",
@@ -197,24 +181,22 @@ const AdminDashboardPage = () => {
                   <Alert
                     type="warning"
                     showIcon
-                    title="Opening jury evaluation closes submissions, marks every Pending entry as Rejected and locks curation. This cannot be undone."
+                    title="Opening jury evaluation closes submissions. Only photographs the Process Admin has selected and finalized go to the jury; Pending and Rejected photographs are not forwarded. Screening follows the photo selection period in Settings. This cannot be undone."
                   />
                   <Popconfirm
                     title="Open jury evaluation now?"
-                    description="Pending entries will be rejected and curation locked."
+                    description="Submissions close. Process Admin screening is not affected."
                     okText="Open evaluation"
                     onConfirm={handleOpenJury}
                   >
-                    <Tooltip title={!dashboard?.totalSelected ? "Select at least one photograph first" : undefined}>
-                      <Button type="primary" icon={<PlayCircleOutlined />} loading={saving} disabled={!dashboard?.totalSelected}>
-                        Open jury evaluation
-                      </Button>
-                    </Tooltip>
+                    <Button type="primary" icon={<PlayCircleOutlined />} loading={saving}>
+                      Open jury evaluation
+                    </Button>
                   </Popconfirm>
                 </>
               ) : (
                 <>
-                  <Alert type="info" showIcon title="Selected photographs are with the jury. Track scores and publish results from Jury Evaluation." />
+                  <Alert type="info" showIcon title="The finalized selection is with the jury. Track scores and publish results from Jury Evaluation." />
                   <Button onClick={() => navigate(ROUTES.adminEvaluation)}>
                     Go to jury evaluation <ArrowRightOutlined />
                   </Button>
@@ -224,26 +206,6 @@ const AdminDashboardPage = () => {
           </>
         )}
       </Card>
-
-      <div className="section-heading">
-        <h3>Categories</h3>
-        <span>Curation progress by theme</span>
-      </div>
-      <Row gutter={[20, 20]}>
-        {initial
-          ? [0, 1, 2].map((i) => (
-              <Col key={i} xs={24} md={12} xl={8}>
-                <Card variant="borderless" className="theme-card">
-                  <Skeleton active />
-                </Card>
-              </Col>
-            ))
-          : (dashboard?.themes ?? []).map((t) => (
-              <Col key={t.theme} xs={24} md={12} xl={8}>
-                <ThemeCard stats={t} />
-              </Col>
-            ))}
-      </Row>
     </>
   );
 };

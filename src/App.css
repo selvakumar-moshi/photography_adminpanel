@@ -993,6 +993,26 @@ h4.ant-typography,
   background: var(--ink-2);
 }
 
+/* Placeholder while the thumbnail is on its way (lazy-loaded tiles further down stay in this state until scrolled to). */
+.photo-card-media.is-loading {
+  background: linear-gradient(100deg, var(--ink-2) 30%, color-mix(in srgb, var(--ink-2) 80%, #fff) 50%, var(--ink-2) 70%);
+  background-size: 200% 100%;
+  animation: photo-card-shimmer 1.4s linear infinite;
+}
+
+.photo-card-media.is-loading img {
+  opacity: 0;
+}
+
+@keyframes photo-card-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-card-media.is-loading { animation: none; }
+}
+
 .photo-card-media .ant-image,
 .photo-card-media .ant-image-img,
 .photo-card-open,
@@ -1005,7 +1025,7 @@ h4.ant-typography,
 .photo-card-media .ant-image-img,
 .photo-card-open img {
   object-fit: cover;
-  transition: transform 0.8s var(--ease);
+  transition: transform 0.8s var(--ease), opacity 0.25s ease;
 }
 
 .photo-card:hover .photo-card-media .ant-image-img,
@@ -1410,9 +1430,10 @@ h4.ant-typography,
   gap: 20px;
 }
 
+/* Jury score popup: 60 % photograph, 40 % scoring and details (stacked below 992px, see the media query). */
 .photo-details-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 0;
 }
 
@@ -1428,8 +1449,8 @@ h4.ant-typography,
 
 .photo-details-split .photo-details-mat {
   border-radius: 0;
-  padding: 28px;
-  min-height: 560px;
+  padding: 20px;
+  min-height: min(80vh, 820px);
 }
 
 .photo-details-mat .ant-image-img {
@@ -1440,8 +1461,9 @@ h4.ant-typography,
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
 }
 
+/* Whole photograph, original aspect ratio: scaled down to fit, never cropped or stretched. */
 .photo-details-split .photo-details-mat .ant-image-img {
-  max-height: 72vh;
+  max-height: calc(min(80vh, 820px) - 40px);
 }
 
 .photo-details-info {
@@ -1452,7 +1474,7 @@ h4.ant-typography,
 }
 
 .photo-details-split .photo-details-info {
-  padding: 32px 28px 24px;
+  padding: 28px 22px 22px;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1635,9 +1657,10 @@ h4.ant-typography,
   color: var(--text-muted);
 }
 
+/* Two rows: 1–5 and 6–10. */
 .score-chips {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 16px;
 }
@@ -2578,6 +2601,10 @@ h4.ant-typography,
     min-height: 280px;
   }
 
+  .photo-details-split .photo-details-mat .ant-image-img {
+    max-height: 60vh;
+  }
+
   .photo-details-split .photo-details-info {
     max-height: none;
     overflow: visible;
@@ -2709,4 +2736,434 @@ h4.ant-typography,
 
 .error-fallback .ant-result-title {
   font-family: var(--font-display);
+}
+
+
+/* ── Result counters (Admin Photographs, Process Admin screening) ───────────── */
+.result-count {
+  margin: 4px 0 16px;
+  color: var(--text-muted);
+}
+.result-count strong {
+  font-size: 1.25rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.result-count-scope {
+  color: var(--text-muted);
+}
+
+/* ── Users: inactive accounts ───────────────────────────────────────────────── */
+.data-table .row-inactive > td {
+  opacity: 0.62;
+}
+.data-table .row-inactive.ant-table-row-selected > td {
+  opacity: 1;
+}
+
+/* ── Process Admin screening ────────────────────────────────────────────────── */
+.screening-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.screening-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.screening-stats span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.screening-stats strong {
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.screening-stats strong.small {
+  font-size: 0.95rem;
+}
+.seg-count b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.finalize-summary ul {
+  padding-left: 18px;
+  margin: 8px 0 0;
+}
+
+/* ── Full-screen lightbox ───────────────────────────────────────────────────── */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 10, 12, 0.92);
+  color: #f3f1ec;
+  animation: lightbox-in 0.18s ease-out both;
+}
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.lightbox-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lightbox-info .entry-code {
+  color: #f3f1ec;
+}
+.lightbox-title {
+  font-weight: 600;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lightbox-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+.lightbox-close:hover,
+.lightbox-close:focus-visible {
+  background: rgba(255, 255, 255, 0.24);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.lightbox-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  padding: 16px;
+}
+/* margin:auto centres the image while still letting a zoomed image scroll to every edge. */
+.lightbox-image {
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  background: #1b1b1d;
+}
+.lightbox-stage.is-zoomed .lightbox-image {
+  height: auto;
+}
+.lightbox-loading,
+.lightbox-unavailable {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: none;
+  text-align: center;
+  padding: 24px;
+}
+.lightbox-unavailable .anticon {
+  font-size: 32px;
+  color: #e3b341;
+}
+.lightbox-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lightbox-zoom-level.ant-btn {
+  min-width: 64px;
+  font-variant-numeric: tabular-nums;
+}
+.lightbox .lightbox-auto,
+.lightbox .lightbox-auto .ant-checkbox-label {
+  color: #f3f1ec;
+}
+@media (max-width: 720px) {
+  .lightbox-bar {
+    padding: 8px 10px;
+  }
+  .lightbox-stage {
+    padding: 6px;
+  }
+  .lightbox-bottom {
+    justify-content: center;
+  }
+  .lightbox-group {
+    justify-content: center;
+    width: 100%;
+  }
+  .lightbox-title {
+    max-width: 60vw;
+  }
+}
+
+/* Screening lightbox: details panel beside the photograph (below it on phones) */
+.lightbox-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.lightbox-body .lightbox-stage {
+  min-width: 0;
+}
+.lightbox-details {
+  width: 300px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 16px 18px;
+  background: rgba(0, 0, 0, 0.55);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+.lightbox-details dl {
+  margin: 0;
+}
+.lightbox-details dl > div {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.lightbox-details dt {
+  color: rgba(243, 241, 236, 0.6);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lightbox-details dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.lightbox-details-note {
+  margin: 12px 0 0;
+  color: rgba(243, 241, 236, 0.6);
+  font-size: 12px;
+}
+.lightbox .lightbox-details-toggle.ant-btn {
+  margin-left: auto;
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #f3f1ec;
+}
+.lightbox .lightbox-details-toggle + .lightbox-close {
+  margin-left: 0;
+}
+@media (max-width: 720px) {
+  .lightbox-body {
+    flex-direction: column;
+  }
+  .lightbox-details {
+    width: auto;
+    max-height: 38vh;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* Admin Participants page: min / max age inputs side by side */
+.age-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.age-range .ant-input-number {
+  width: 100px;
+}
+
+/* ── Top bar: never let the links run under the theme switch / account button ── */
+.topbar-actions {
+  flex-shrink: 0;
+}
+
+/* Mid-size desktops: slightly tighter links so the full Admin menu fits beside the controls. */
+@media (min-width: 992px) and (max-width: 1439px) {
+  .topbar-inner {
+    gap: 18px;
+    padding: 0 24px;
+  }
+
+  .topnav-link {
+    padding: 0 10px;
+    gap: 6px;
+  }
+}
+
+/* Long menus (Admin, 8 items): text-only links; on small desktops the logo stands without its name. */
+.topbar-dense .topnav .nav-icon {
+  display: none;
+}
+
+/* Long menus on every desktop width: the bar may use up to 1600px (the page content stays at --content-width)
+   and the links keep the compact spacing, so all eight Admin links fit beside the theme switch and account
+   button on large screens too (at 1920 x 1080 they used to collapse into the menu button). */
+@media (min-width: 992px) {
+  .topbar-dense .topbar-inner {
+    max-width: max(var(--content-width), 1600px);
+    gap: 18px;
+    padding: 0 24px;
+  }
+
+  .topbar-dense .topnav-link {
+    padding: 0 10px;
+    gap: 6px;
+  }
+}
+
+/* Below 1440px the logo's name (about 280px) would push the long menu into the drawer; the logo mark stays. */
+@media (min-width: 992px) and (max-width: 1439px) {
+  .topbar-dense .topbar-brand .brand-text {
+    display: none;
+  }
+}
+
+/* Links that do not fit (measured in AppLayout) move into the drawer, as on tablets. The links stay
+   laid out invisibly so their width can still be measured when the window grows again. */
+.topbar-compact .topnav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.topbar-compact .topbar-burger.ant-btn {
+  display: inline-flex;
+}
+
+/* Jury score popup: Previous / Next row and the final-submission hint at the bottom of the scoring panel. */
+.score-nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.score-nav-right {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.score-submit-hint {
+  width: 100%;
+  margin-top: 14px;
+}
+
+/* Jury Evaluate: final-submission panel (always shown, like the Process Admin finalize area). */
+.jury-submit-panel {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.jury-submit-panel.is-ready {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.jury-submit-status {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jury-submit-status strong {
+  color: var(--text);
+}
+
+.jury-submit-text {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 575px) {
+  .jury-submit-panel .ant-btn {
+    width: 100%;
+  }
+}
+
+/* Jury Evaluate: progress and the Submit Final Evaluation button on the right of the heading; they wrap under
+   the heading on narrow screens. */
+.evaluate-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 575px) {
+  .evaluate-header-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .evaluate-header-actions .ant-btn {
+    width: 100%;
+  }
+}
+
+/* Jury score: read-only text showing the chosen score (set only by the 1–10 buttons). */
+.score-readonly.ant-input {
+  font-weight: 600;
+  font-size: 16px;
+  cursor: default;
+  background: var(--surface-2);
+}
+
+/* Long text in data tables (Photographs Final): clipped to a few lines with "more" to expand in place. */
+.data-table .table-long-text.ant-typography {
+  margin-bottom: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }

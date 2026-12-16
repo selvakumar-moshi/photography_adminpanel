@@ -12,20 +12,24 @@ import type { Photo, PhotoFormValues } from "../../services/types";
 interface MyPhotoGalleryProps {
   photos: Photo[];
   maxPhotos: number;
-  submissionOpen: boolean;
+  /** New photographs can be uploaded (registration period open). Edit/delete follow each photo's isEditable. */
+  uploadOpen: boolean;
   /** Called after upload / edit / delete so the parent can refresh counts. */
   onChanged?: () => void;
 }
 
 /** Participant's portfolio grid: capacity bar, "add photograph" tile, edit / delete per photo. */
-const MyPhotoGallery = ({ photos, maxPhotos, submissionOpen, onChanged }: MyPhotoGalleryProps) => {
+const MyPhotoGallery = ({ photos, maxPhotos, uploadOpen, onChanged }: MyPhotoGalleryProps) => {
   const { message } = App.useApp();
   const dispatch = useAppDispatch();
   const saving = useAppSelector((s) => s.photos.saving);
   const [modal, setModal] = useState<{ open: boolean; photo: Photo | null }>({ open: false, photo: null });
 
-  const canUpload = submissionOpen && photos.length < maxPhotos;
-  const blockedReason = !submissionOpen ? "The submission period is closed" : `You have reached the maximum of ${maxPhotos} photographs`;
+  // Recomputed from the store after every upload/delete: photos.length is updated by the photo slice.
+  const canUpload = uploadOpen && photos.length < maxPhotos;
+  const blockedReason = !uploadOpen
+    ? "The registration period is closed, so new photographs can no longer be uploaded"
+    : `You have reached the maximum of ${maxPhotos} photographs`;
 
   const handleSubmit = async (values: PhotoFormValues) => {
     try {
@@ -69,7 +73,13 @@ const MyPhotoGallery = ({ photos, maxPhotos, submissionOpen, onChanged }: MyPhot
           className="capacity-progress"
         />
         <Tooltip title={canUpload ? undefined : blockedReason}>
-          <Button type="primary" icon={<PlusOutlined />} disabled={!canUpload} onClick={() => setModal({ open: true, photo: null })}>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            disabled={!canUpload}
+            loading={saving && modal.open && !modal.photo}
+            onClick={() => setModal({ open: true, photo: null })}
+          >
             Upload photograph
           </Button>
         </Tooltip>

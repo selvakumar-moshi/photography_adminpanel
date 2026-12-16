@@ -10,14 +10,113 @@ import { VALIDATION } from "../constants/app";
  */
 
 export interface CountryOption {
+  /** Name shown in the dropdown (common English short name). */
   label: string;
-  value: string; // country name (what the backend stores)
+  value: string; // ISO 3166-1 country name, exactly as before (what the backend validates and stores)
   code: string; // ISO 3166-1 alpha-2
+  /** Lower-case, accent-free text the search matches: label, ISO name, code and common alternative names. */
+  search: string;
 }
 
+/**
+ * Readable labels for ISO names written in the formal "(the)" / "(Republic of)" style, which people do not
+ * type or look for (e.g. "Korea (the Republic of)", "United States of America (the)", "Viet Nam").
+ * Display only: the stored value stays the ISO name, so existing records and backend validation are unchanged.
+ */
+const DISPLAY_NAMES: Record<string, string> = {
+  AE: "United Arab Emirates",
+  BN: "Brunei",
+  BO: "Bolivia",
+  BS: "Bahamas",
+  CC: "Cocos (Keeling) Islands",
+  CD: "Congo (Democratic Republic of the)",
+  CF: "Central African Republic",
+  CG: "Congo (Republic of the)",
+  CK: "Cook Islands",
+  DO: "Dominican Republic",
+  FK: "Falkland Islands (Malvinas)",
+  FM: "Micronesia (Federated States of)",
+  FO: "Faroe Islands",
+  GB: "United Kingdom",
+  GM: "Gambia",
+  IO: "British Indian Ocean Territory",
+  IR: "Iran",
+  KM: "Comoros",
+  KP: "North Korea",
+  KR: "South Korea",
+  KY: "Cayman Islands",
+  LA: "Laos",
+  MD: "Moldova",
+  MH: "Marshall Islands",
+  MP: "Northern Mariana Islands",
+  NE: "Niger",
+  NL: "Netherlands",
+  PH: "Philippines",
+  PS: "Palestine",
+  RU: "Russia",
+  SD: "Sudan",
+  SY: "Syria",
+  TC: "Turks and Caicos Islands",
+  TF: "French Southern Territories",
+  TW: "Taiwan",
+  TZ: "Tanzania",
+  UM: "United States Minor Outlying Islands",
+  US: "United States of America",
+  VA: "Holy See (Vatican City)",
+  VE: "Venezuela",
+  VG: "Virgin Islands (British)",
+  VI: "Virgin Islands (U.S.)",
+  VN: "Vietnam",
+};
+
+/** Other names people search for (former or common names, abbreviations). Search only, never shown or stored. */
+const ALIASES: Record<string, string[]> = {
+  AE: ["UAE", "Emirates"],
+  BA: ["Bosnia"],
+  CD: ["DRC", "DR Congo", "Zaire", "Congo-Kinshasa"],
+  CG: ["Congo-Brazzaville"],
+  CI: ["Ivory Coast", "Cote d'Ivoire"],
+  CV: ["Cape Verde"],
+  CZ: ["Czech Republic"],
+  FK: ["Malvinas"],
+  GB: ["UK", "Great Britain", "Britain", "England", "Scotland", "Wales", "Northern Ireland"],
+  IR: ["Persia"],
+  KP: ["Korea", "DPRK"],
+  KR: ["Korea", "Republic of Korea"],
+  LA: ["Lao"],
+  MK: ["Macedonia"],
+  MM: ["Burma"],
+  NL: ["Holland"],
+  PS: ["Palestinian Territories"],
+  RU: ["Russian Federation"],
+  SZ: ["Swaziland"],
+  TL: ["East Timor"],
+  TR: ["Turkey"],
+  US: ["USA", "US", "America", "United States"],
+  VA: ["Vatican"],
+  VN: ["Viet Nam"],
+};
+
+/** Lower-case and strip accents, so "aland", "curacao", "reunion" and "turkiye" match. */
+export const foldForSearch = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/** Every ISO 3166-1 entry (249, from country-list), alphabetical by the name shown. */
 export const COUNTRY_OPTIONS: CountryOption[] = getData()
-  .map((c) => ({ label: c.name, value: c.name, code: c.code }))
+  .map((c) => {
+    const label = DISPLAY_NAMES[c.code] ?? c.name;
+    const search = foldForSearch([label, c.name, c.code, ...(ALIASES[c.code] ?? [])].join(" | "));
+    return { label, value: c.name, code: c.code, search };
+  })
   .sort((a, b) => a.label.localeCompare(b.label));
+
+const OPTION_BY_VALUE = new Map(COUNTRY_OPTIONS.map((o) => [o.value.toLowerCase(), o]));
+
+/** Readable name for a stored ISO country name (e.g. "Korea (the Republic of)" → "South Korea"). */
+export const countryDisplayName = (name?: string | null) => (name ? OPTION_BY_VALUE.get(name.toLowerCase())?.label ?? name : name ?? "");
 
 /** ISO alpha-2 code for a stored country name (case-insensitive), if known. */
 export const countryCodeOf = (name?: string | null) => (name ? getCode(name.trim()) : undefined);

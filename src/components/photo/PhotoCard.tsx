@@ -1,11 +1,15 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Image } from "antd";
 import { EnvironmentOutlined, ExpandOutlined } from "@ant-design/icons";
 import { AwardTag, EntryCodeTag, ThemeTag } from "../common/Tags";
 import type { PhotoTheme } from "../../services/types";
+import { thumbnailSrc } from "./photoImages";
 
 export interface PhotoCardData {
+  /** Full-quality image: opened in the preview / popup only. */
   imageUrl: string;
+  /** Small gallery thumbnail shown on the card (Admin, Process Admin, Jury); falls back to imageUrl. */
+  thumbnailUrl?: string | null;
   /** Absent in blind-judging views: the entry code is then shown as the name. */
   title?: string | null;
   entryCode?: string | null;
@@ -38,15 +42,29 @@ const FALLBACK =
 const PhotoCard = ({ photo, tags, badge, overlayActions, actions, children, onOpen, selected }: PhotoCardProps) => {
   const place = [photo.location, photo.country].filter(Boolean).join(", ");
   const name = photo.title || photo.entryCode || "Photograph";
-  // An empty URL means the judging copy is still being prepared: show the plain placeholder.
-  const src = photo.imageUrl || FALLBACK;
+  // The card shows the small thumbnail; an empty URL means the judging copy is still being prepared: plain placeholder.
+  const src = thumbnailSrc(photo) || FALLBACK;
+  // Shimmer placeholder until this tile's image has arrived (reset when the card shows another image).
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const loading = src !== FALLBACK && loadedSrc !== src;
+  const done = () => setLoadedSrc(src);
 
   return (
     <article className={`photo-card${selected ? " is-selected" : ""}${onOpen ? " is-clickable" : ""}`}>
-      <div className="photo-card-media">
+      <div className={`photo-card-media${loading ? " is-loading" : ""}`}>
         {onOpen ? (
           <button type="button" className="photo-card-open" onClick={onOpen} aria-label={`Open ${name}`}>
-            <img src={src} alt={name} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.src = FALLBACK)} />
+            <img
+              src={src}
+              alt={name}
+              loading="lazy"
+              decoding="async"
+              onLoad={done}
+              onError={(e) => {
+                done();
+                e.currentTarget.src = FALLBACK;
+              }}
+            />
           </button>
         ) : (
           <Image
@@ -55,7 +73,10 @@ const PhotoCard = ({ photo, tags, badge, overlayActions, actions, children, onOp
             loading="lazy"
             decoding="async"
             fallback={FALLBACK}
-            preview={{ cover: <span className="photo-card-zoom"><ExpandOutlined /> View</span> }}
+            onLoad={done}
+            onError={done}
+            // The preview opens the full-quality image, not the thumbnail.
+            preview={{ src: photo.imageUrl || src, cover: <span className="photo-card-zoom"><ExpandOutlined /> View</span> }}
           />
         )}
         <div className="photo-card-shade" />

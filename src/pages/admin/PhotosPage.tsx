@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, App, Button, Checkbox, Col, Empty, Flex, Image, Input, Pagination, Popconfirm, Row, Segmented, Select, Spin, Table, Tooltip } from "antd";
-import { AppstoreOutlined, CheckOutlined, CloseOutlined, EyeInvisibleOutlined, EyeOutlined, LockOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Col, Empty, Flex, Input, Pagination, Row, Segmented, Select, Spin, Table, Tooltip } from "antd";
+import { AppstoreOutlined, EyeInvisibleOutlined, EyeOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import ThemeSelect from "../../components/common/ThemeSelect";
 import UserAvatar from "../../components/common/UserAvatar";
-import { AwardTag, EntryCodeTag, StatusTag, ThemeTag } from "../../components/common/Tags";
+import { AwardTag, EntryCodeTag, ThemeTag } from "../../components/common/Tags";
 import PhotoCard from "../../components/photo/PhotoCard";
+import TableThumb from "../../components/photo/TableThumb";
 import PhotoReviewDrawer from "../../components/photo/PhotoReviewDrawer";
 import AdminDeletePhotoButton from "../../components/photo/AdminDeletePhotoButton";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { bulkReviewPhotos, fetchAdminPhotos, fetchSettings, finalizeSelection, reviewPhoto } from "../../app/slices/adminSlice";
-import { DEFAULT_PAGE_SIZE, THEME_LABELS } from "../../constants/app";
+import { fetchAdminPhotos, fetchSettings } from "../../app/slices/adminSlice";
+import { AWARD_FILTER_OPTIONS, DEFAULT_PAGE_SIZE, THEME_LABELS } from "../../constants/app";
 import { formatDate } from "../../utils/format";
-import type { AdminPhoto, PhotoFilter, PhotoStatus } from "../../services/types";
+import type { AdminPhoto, PhotoFilter } from "../../services/types";
 import { showApiError } from "../../utils/apiError";
 
 type ViewMode = "grid" | "table";
-type StatusView = PhotoStatus | "All";
 
 /** How a photograph is named in messages: its title once revealed, otherwise its entry code. */
 const photoName = (p: AdminPhoto) => p.title || p.entryCode || "Photograph";
@@ -30,16 +30,23 @@ const readView = (): ViewMode => {
   }
 };
 
+/** "Wild Portraits · Awarded" — the active Theme / Award filters, for the count line. */
+const filterSummary = (f: PhotoFilter) =>
+  [f.theme && THEME_LABELS[f.theme], f.hasAward === undefined ? null : f.hasAward ? "With award" : "Without award"]
+    .filter(Boolean)
+    .join(" · ");
+
+/**
+ * Admin photograph management: view, filter (theme-wise, award-wise or both) and delete unwanted photographs.
+ * Selecting / rejecting / finalizing is the Process Admin's job; Admin sees no screening status here.
+ */
 const PhotosPage = () => {
   const { message } = App.useApp();
   const dispatch = useAppDispatch();
   const photos = useAppSelector((s) => s.admin.photos);
   const loading = useAppSelector((s) => s.admin.loading.photos);
-  const saving = useAppSelector((s) => s.admin.saving);
-  const locked = useAppSelector((s) => s.admin.settings?.juryEvaluationOpen ?? false);
 
   const [filter, setFilter] = useState<PhotoFilter>({ page: 1, pageSize: DEFAULT_PAGE_SIZE });
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [viewing, setViewing] = useState<AdminPhoto | null>(null);
   const [view, setView] = useState<ViewMode>(readView);
 
@@ -49,7 +56,7 @@ const PhotosPage = () => {
 
   useEffect(load, [load]);
   useEffect(() => {
-    dispatch(fetchSettings());
+    dispatch(fetchSettings()); // results-published flag disables Delete
   }, [dispatch]);
 
   const changeView = (v: ViewMode) => {
@@ -61,48 +68,13 @@ const PhotosPage = () => {
     }
   };
 
-  const toggleSelected = (id: string, checked: boolean) =>
-    setSelectedIds((ids) => (checked ? [...ids, id] : ids.filter((x) => x !== id)));
-
-  const quickReview = async (photo: AdminPhoto, status: PhotoStatus) => {
-    try {
-      await dispatch(reviewPhoto({ id: photo.id, body: { status } })).unwrap();
-      message.success(`“${photoName(photo)}” marked as ${status}`);
-    } catch (err) {
-      message.error(String(err));
-    }
-  };
-
-  const bulkReview = async (status: PhotoStatus) => {
-    try {
-      const res = await dispatch(bulkReviewPhotos({ photoIds: selectedIds, status })).unwrap();
-      message.success(`${res.updated} photograph(s) marked as ${status}`);
-      setSelectedIds([]);
-      load();
-    } catch (err) {
-      message.error(String(err));
-    }
-  };
-
-  const finalize = async () => {
-    try {
-      const res = await dispatch(finalizeSelection(filter.theme)).unwrap();
-      message.success(`${res.pendingMarkedRejected} pending photograph(s) marked as Rejected`);
-      load();
-    } catch (err) {
-      message.error(String(err));
-    }
-  };
-
   const items = photos?.items ?? [];
   // Blind judging lasts until all three juries submit; the server sends identities only after that.
   const revealed = items.length > 0 && items.every((p) => p.identityRevealed);
-  const pageIds = items.map((p) => p.id);
-  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+  const summary = filterSummary(filter);
 
   // After a delete: close the drawer if it showed that photo, step back a page if this one is now empty, refetch.
   const afterDelete = (photoId: string) => {
-    setSelectedIds((ids) => ids.filter((x) => x !== photoId));
     setViewing((v) => (v?.id === photoId ? null : v));
     const lastOnPage = items.length <= 1 && (filter.page ?? 1) > 1;
     if (lastOnPage) setFilter((f) => ({ ...f, page: (f.page ?? 2) - 1 }));
@@ -111,56 +83,10 @@ const PhotosPage = () => {
 
   const deleteButton = (p: AdminPhoto) => <AdminDeletePhotoButton photo={p} onDeleted={afterDelete} />;
 
-  const quickButtons = (p: AdminPhoto) => (
-    <>
-      <Tooltip title="Select for jury">
-        <Button
-          shape="circle"
-          className="quick-btn quick-select"
-          icon={<CheckOutlined />}
-          disabled={locked || p.status === "Selected"}
-          onClick={() => quickReview(p, "Selected")}
-          aria-label="Select"
-        />
-      </Tooltip>
-      <Tooltip title="Reject">
-        <Button
-          shape="circle"
-          className="quick-btn quick-reject"
-          icon={<CloseOutlined />}
-          disabled={locked || p.status === "Rejected"}
-          onClick={() => quickReview(p, "Rejected")}
-          aria-label="Reject"
-        />
-      </Tooltip>
-    </>
-  );
-
   return (
     <>
-      <PageHeader
-        eyebrow="Curation"
-        title="Photographs"
-        subtitle="Review every entry and choose what goes forward to the jury."
-        extra={
-          <Popconfirm
-            title={`Reject all remaining Pending entries${filter.theme ? ` in ${THEME_LABELS[filter.theme]}` : " in every category"}?`}
-            description="Use this once you have finished selecting."
-            okText="Reject pending"
-            okButtonProps={{ danger: true }}
-            onConfirm={finalize}
-            disabled={locked}
-          >
-            <Button danger disabled={locked} loading={saving}>
-              Finalize selection{filter.theme ? ` · ${THEME_LABELS[filter.theme]}` : ""}
-            </Button>
-          </Popconfirm>
-        }
-      />
+      <PageHeader eyebrow="Curation" title="Photographs" subtitle="Browse every entry by category and award, and remove unwanted photographs." />
 
-      {locked && (
-        <Alert className="section-tight" type="warning" showIcon icon={<LockOutlined />} title="Curation is locked because jury evaluation has started." />
-      )}
       {!revealed && (
         <Alert
           className="section-tight"
@@ -172,18 +98,20 @@ const PhotosPage = () => {
       )}
 
       <div className="toolbar">
-        <Segmented<StatusView>
-          value={filter.status ?? "All"}
-          onChange={(v) => setFilter((f) => ({ ...f, status: v === "All" ? undefined : v, page: 1 }))}
-          options={["All", "Pending", "Selected", "Rejected"]}
-        />
         <div className="toolbar-filters">
-          <ThemeSelect allowClear placeholder="All categories" style={{ width: 170 }} onChange={(theme) => setFilter((f) => ({ ...f, theme, page: 1 }))} />
+          <ThemeSelect
+            allowClear
+            placeholder="All themes"
+            style={{ width: 170 }}
+            aria-label="Filter by theme"
+            onChange={(theme) => setFilter((f) => ({ ...f, theme, page: 1 }))}
+          />
           <Select<string | undefined>
             allowClear
             placeholder="Any award"
-            style={{ width: 140 }}
-            options={[{ label: "Awarded", value: "true" }, { label: "No award", value: "false" }]}
+            style={{ width: 160 }}
+            aria-label="Filter by award"
+            options={AWARD_FILTER_OPTIONS}
             onChange={(v?: string) => setFilter((f) => ({ ...f, hasAward: v === undefined ? undefined : v === "true", page: 1 }))}
           />
           <Input.Search
@@ -204,50 +132,22 @@ const PhotosPage = () => {
         />
       </div>
 
+      {/* Filtered total from the server (TotalCount), refreshed with every filter change. */}
+      <div className="result-count" aria-live="polite">
+        <strong>{photos ? photos.totalCount.toLocaleString() : "—"}</strong> photograph{photos?.totalCount === 1 ? "" : "s"}
+        <span className="result-count-scope">{summary ? ` · ${summary}` : " · all themes and awards"}</span>
+        {filter.search && <span className="result-count-scope">{` · matching “${filter.search}”`}</span>}
+      </div>
+
       {view === "grid" ? (
         <Spin spinning={loading}>
-          {!locked && items.length > 0 && (
-            <Checkbox
-              className="select-page"
-              checked={allOnPageSelected}
-              indeterminate={!allOnPageSelected && pageIds.some((id) => selectedIds.includes(id))}
-              onChange={(e) =>
-                setSelectedIds((ids) => (e.target.checked ? [...new Set([...ids, ...pageIds])] : ids.filter((id) => !pageIds.includes(id))))
-              }
-            >
-              Select all on this page
-            </Checkbox>
-          )}
           {items.length === 0 && !loading ? (
             <Empty className="empty-block" description="No photographs match these filters" />
           ) : (
             <Row gutter={[20, 20]}>
               {items.map((p) => (
                 <Col key={p.id} xs={24} sm={12} lg={8} xxl={6}>
-                  <PhotoCard
-                    photo={p}
-                    selected={selectedIds.includes(p.id)}
-                    onOpen={() => setViewing(p)}
-                    badge={
-                      <Flex gap={6} align="center">
-                        <StatusTag status={p.status} variant="glass" />
-                        {!locked && (
-                          <Checkbox
-                            className="card-check"
-                            checked={selectedIds.includes(p.id)}
-                            onChange={(e) => toggleSelected(p.id, e.target.checked)}
-                            aria-label={`Select ${photoName(p)}`}
-                          />
-                        )}
-                      </Flex>
-                    }
-                    overlayActions={
-                      <>
-                        {!locked && quickButtons(p)}
-                        {deleteButton(p)}
-                      </>
-                    }
-                  >
+                  <PhotoCard photo={p} onOpen={() => setViewing(p)} overlayActions={deleteButton(p)}>
                     {p.identityRevealed && p.photographerName && (
                       <div className="photo-card-byline">
                         <UserAvatar name={p.photographerName} size={22} />
@@ -278,8 +178,7 @@ const PhotosPage = () => {
           rowKey="id"
           loading={loading}
           dataSource={items}
-          scroll={{ x: 1000 }}
-          rowSelection={locked ? undefined : { selectedRowKeys: selectedIds, onChange: (keys) => setSelectedIds(keys as string[]) }}
+          scroll={{ x: 900 }}
           pagination={{
             current: photos?.page ?? filter.page,
             pageSize: photos?.pageSize ?? filter.pageSize,
@@ -294,7 +193,7 @@ const PhotosPage = () => {
               dataIndex: "entryCode",
               render: (_: unknown, p) => (
                 <Flex gap={12} align="center">
-                  <Image src={p.imageUrl || undefined} alt={photoName(p)} width={72} height={52} className="table-thumb" />
+                  <TableThumb photo={p} alt={photoName(p)} />
                   <div>
                     {p.title ? <div className="cell-title">{p.title}</div> : null}
                     {p.entryCode && <EntryCodeTag code={p.entryCode} />}
@@ -303,7 +202,7 @@ const PhotosPage = () => {
                 </Flex>
               ),
             },
-            { title: "Category", dataIndex: "theme", render: (t) => <ThemeTag theme={t} /> },
+            { title: "Theme", dataIndex: "theme", render: (t) => <ThemeTag theme={t} /> },
             {
               title: "Photographer",
               dataIndex: "photographerName",
@@ -323,19 +222,17 @@ const PhotosPage = () => {
                 ),
             },
             { title: "Award", dataIndex: "hasAward", render: (v: boolean) => (v ? <AwardTag hasAward /> : <span className="muted-text">—</span>) },
-            { title: "Status", dataIndex: "status", render: (s) => <StatusTag status={s} /> },
             ...(revealed ? [{ title: "Uploaded", dataIndex: "createdAt", render: formatDate }] : []),
             {
               title: "",
               key: "actions",
               fixed: "right",
-              width: 180,
+              width: 110,
               render: (_, p) => (
                 <Flex gap={6}>
                   <Tooltip title="Open">
                     <Button shape="circle" icon={<EyeOutlined />} onClick={() => setViewing(p)} aria-label="View" />
                   </Tooltip>
-                  {quickButtons(p)}
                   {deleteButton(p)}
                 </Flex>
               ),
@@ -344,29 +241,7 @@ const PhotosPage = () => {
         />
       )}
 
-      {selectedIds.length > 0 && (
-        <div className="bulk-bar" role="region" aria-label="Bulk actions">
-          <span className="bulk-count">{selectedIds.length}</span>
-          <span>selected</span>
-          <Button className="btn-select" type="primary" icon={<CheckOutlined />} disabled={locked} loading={saving} onClick={() => bulkReview("Selected")}>
-            Select for jury
-          </Button>
-          <Button danger icon={<CloseOutlined />} disabled={locked} loading={saving} onClick={() => bulkReview("Rejected")}>
-            Reject
-          </Button>
-          <Button type="text" className="bulk-clear" onClick={() => setSelectedIds([])}>
-            Clear
-          </Button>
-        </div>
-      )}
-
-      <PhotoReviewDrawer
-        open={!!viewing}
-        photo={viewing}
-        onClose={() => setViewing(null)}
-        onReviewed={(p) => setViewing(p)}
-        onDeleted={afterDelete}
-      />
+      <PhotoReviewDrawer open={!!viewing} photo={viewing} onClose={() => setViewing(null)} onDeleted={afterDelete} />
     </>
   );
 };

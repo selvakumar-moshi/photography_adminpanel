@@ -9,6 +9,7 @@ import PrivateRoute from "../router/PrivateRoute";
 import AuthLayout from "../../components/layout/AuthLayout";
 import FullPageLoader from "../../components/common/FullPageLoader";
 import ErrorFallback from "../../components/common/ErrorFallback";
+import RegistrationWindowGate from "../../components/auth/RegistrationWindowGate";
 import { ValidatePermission } from "../../utils/validatePermission";
 import { ROUTES } from "../../constants/routes";
 
@@ -53,7 +54,10 @@ const router = createBrowserRouter(
               path: ROUTES.register,
               element: (
                 <PublicRoute>
-                  <Pages.Register />
+                  {/* Only within the registration period set in Admin → Settings */}
+                  <RegistrationWindowGate>
+                    <Pages.Register />
+                  </RegistrationWindowGate>
                 </PublicRoute>
               ),
               errorElement: <ErrorFallback />,
@@ -106,11 +110,16 @@ const router = createBrowserRouter(
 
             // Admin
             { path: ROUTES.adminDashboard, element: <Pages.AdminDashboard />, errorElement: <ErrorFallback /> },
+            { path: ROUTES.adminParticipants, element: <Pages.Participants />, errorElement: <ErrorFallback /> },
             { path: ROUTES.adminUsers, element: <Pages.Users />, errorElement: <ErrorFallback /> },
             { path: ROUTES.adminUserDetail, element: <Pages.UserDetail />, errorElement: <ErrorFallback /> },
             { path: ROUTES.adminPhotos, element: <Pages.Photos />, errorElement: <ErrorFallback /> },
+            { path: ROUTES.adminPhotographsFinal, element: <Pages.PhotographsFinal />, errorElement: <ErrorFallback /> },
             { path: ROUTES.adminEvaluation, element: <Pages.Evaluation />, errorElement: <ErrorFallback /> },
             { path: ROUTES.adminSettings, element: <Pages.Settings />, errorElement: <ErrorFallback /> },
+
+            // Process Admin
+            { path: ROUTES.processAdminDashboard, element: <Pages.Screening />, errorElement: <ErrorFallback /> },
 
             // Jury
             { path: ROUTES.juryDashboard, element: <Pages.JuryDashboard />, errorElement: <ErrorFallback /> },
