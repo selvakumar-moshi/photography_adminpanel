@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from "react";
-import { Alert, App, Button, Card, Col, Popconfirm, Progress, Row, Tooltip } from "antd";
-import { ArrowRightOutlined, CheckCircleOutlined, LockOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Card, Col, Progress, Row } from "antd";
+import { ArrowRightOutlined, LockOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../../components/common/PageHeader";
 import FullPageLoader from "../../components/common/FullPageLoader";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { fetchJuryProgress, submitFinalEvaluation } from "../../app/slices/jurySlice";
+import { fetchJuryProgress } from "../../app/slices/jurySlice";
 import { THEME_COLORS, THEME_LABELS } from "../../constants/app";
 import { ROUTES } from "../../constants/routes";
 import { formatDateTime } from "../../utils/format";
@@ -17,7 +17,6 @@ const JuryDashboardPage = () => {
   const navigate = useNavigate();
   const progress = useAppSelector((s) => s.jury.progress);
   const loading = useAppSelector((s) => s.jury.loading.progress);
-  const saving = useAppSelector((s) => s.jury.saving);
   const firstName = useAppSelector((s) => s.auth.user?.fullName?.split(" ")[0]);
 
   const load = useCallback(() => {
@@ -25,15 +24,6 @@ const JuryDashboardPage = () => {
   }, [dispatch, message]);
 
   useEffect(load, [load]);
-
-  const submitFinal = async () => {
-    try {
-      await dispatch(submitFinalEvaluation()).unwrap();
-      message.success("Final evaluation submitted. Your scores are now locked.");
-    } catch (err) {
-      message.error(String(err));
-    }
-  };
 
   if (!progress && loading) return <FullPageLoader />;
   if (!progress) return null;
@@ -45,11 +35,16 @@ const JuryDashboardPage = () => {
       <PageHeader
         eyebrow={`Jury ${progress.juryNumber}`}
         title={firstName ? `Welcome, ${firstName}` : "Jury room"}
-        subtitle={`Score each photograph from 0 to ${progress.maxScore}. Juries score independently — you never see other juries' scores.`}
+        subtitle="Score each photograph from 1 to 10."
       />
 
       {!progress.evaluationOpen && (
-        <Alert className="section-tight" type="info" showIcon title="Evaluation hasn't opened yet. The contest office will open it once curation is complete." />
+        <Alert
+          className="section-tight"
+          type="info"
+          showIcon
+          title={progress.evaluationMessage ?? "Evaluation hasn't opened yet. The contest office will open it once curation is complete."}
+        />
       )}
       {progress.isFinalSubmitted && (
         <Alert
@@ -81,7 +76,7 @@ const JuryDashboardPage = () => {
             <div className="jury-hero-text">
               <div className="eyebrow eyebrow-accent">Your progress</div>
               <h3>{progress.remaining ? `${progress.remaining} photograph${progress.remaining === 1 ? "" : "s"} to go` : "All photographs scored"}</h3>
-              <p>{progress.remaining ? "Pick up where you left off — unscored work is shown first." : "Review your scores, then submit your final evaluation."}</p>
+              <p>{progress.remaining ? "Pick up where you left off — unscored work is shown first." : "Review your scores, then submit your final evaluation on the Evaluate page."}</p>
               <Button
                 type="primary"
                 size="large"
@@ -117,30 +112,6 @@ const JuryDashboardPage = () => {
           </Card>
         </Col>
       </Row>
-
-      {!progress.isFinalSubmitted && progress.evaluationOpen && (
-        <Card variant="borderless" className="final-card">
-          <div>
-            <h3>Submit final evaluation</h3>
-            <p>
-              Once submitted, <strong>none of your scores can be changed</strong>. Available when every photograph is scored.
-            </p>
-          </div>
-          <Popconfirm
-            title="Submit final evaluation?"
-            description="All your scores will be locked permanently."
-            okText="Submit"
-            onConfirm={submitFinal}
-            disabled={progress.remaining > 0}
-          >
-            <Tooltip title={progress.remaining > 0 ? `${progress.remaining} photograph(s) still need a score` : undefined}>
-              <Button type="primary" icon={<CheckCircleOutlined />} disabled={progress.remaining > 0} loading={saving}>
-                Submit final evaluation
-              </Button>
-            </Tooltip>
-          </Popconfirm>
-        </Card>
-      )}
     </>
   );
 };

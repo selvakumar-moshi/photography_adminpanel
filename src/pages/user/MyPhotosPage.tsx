@@ -13,7 +13,7 @@ const MyPhotosPage = () => {
   const items = useAppSelector((s) => s.photos.items);
   const loaded = useAppSelector((s) => s.photos.loaded);
   const maxPhotos = useAppSelector((s) => s.profile.dashboard?.maxPhotos ?? UPLOAD_RULES.maxPhotosPerUser);
-  const submissionOpen = useAppSelector((s) => s.profile.dashboard?.submissionOpen ?? false);
+  const uploadOpen = useAppSelector((s) => s.profile.dashboard?.uploadOpen ?? false);
 
   // One request: /dashboard returns the photos plus limits and the submission window.
   // Cached, so coming back from Overview shows the page instantly without a new call.
@@ -30,7 +30,7 @@ const MyPhotosPage = () => {
         subtitle={`Up to ${maxPhotos} photographs across ${THEME_LIST_TEXT} · JPG / JPEG, ${UPLOAD_RULES.minFileSizeMB}–${UPLOAD_RULES.maxFileSizeMB} MB each`}
       />
       {loaded ? (
-        <MyPhotoGallery photos={items} maxPhotos={maxPhotos} submissionOpen={submissionOpen} />
+        <MyPhotoGallery photos={items} maxPhotos={maxPhotos} uploadOpen={uploadOpen} />
       ) : (
         <Skeleton active paragraph={{ rows: 8 }} />
       )}

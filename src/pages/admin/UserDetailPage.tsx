@@ -5,12 +5,13 @@ import { ArrowLeftOutlined } from "@ant-design/icons";
 import AdminDeletePhotoButton from "../../components/photo/AdminDeletePhotoButton";
 import { useNavigate, useParams } from "react-router-dom";
 import FullPageLoader from "../../components/common/FullPageLoader";
-import { Pill, StatusTag } from "../../components/common/Tags";
+import { Pill } from "../../components/common/Tags";
 import PhotoCard from "../../components/photo/PhotoCard";
 import PhotoReviewDrawer from "../../components/photo/PhotoReviewDrawer";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { clearUserDetail, fetchSettings, fetchUserDetail } from "../../app/slices/adminSlice";
 import { ROUTES } from "../../constants/routes";
+import { genderLabel } from "../../constants/app";
 import { formatDate, formatDateTime } from "../../utils/format";
 import type { AdminPhoto } from "../../services/types";
 import { showApiError } from "../../utils/apiError";
@@ -74,7 +75,7 @@ const UserDetailPage = () => {
           size="small"
           items={[
             ...(u.contestantNumber ? [{ key: "number", label: "Contestant No.", children: <span className="entry-code">{u.contestantNumber}</span> }] : []),
-            { key: "age", label: "Age / Gender", children: `${u.age ?? "—"} / ${u.gender ?? "—"}` },
+            { key: "age", label: "Age / Gender", children: `${u.contestAge ?? u.age ?? "—"} / ${genderLabel(u.gender)}` },
             { key: "mobile", label: "Mobile", children: u.mobileNumber ? `${u.isdCode} ${u.mobileNumber}` : "—" },
             { key: "address", label: "Address", children: [u.address, u.state, u.country, u.pincode].filter(Boolean).join(", ") || "—" },
             { key: "club", label: "Photography Club", children: u.photographyClub ?? "—" },
@@ -89,7 +90,7 @@ const UserDetailPage = () => {
         <h3>Entries</h3>
         <span>
           {u.photoCount} photograph{u.photoCount === 1 ? "" : "s"}
-          {detail.photos.length > 0 && " · click one to review"}
+          {detail.photos.length > 0 && " · click one to view"}
         </span>
       </div>
       {/* Admin always sees this contestant's photographs (business decision), even during blind judging. */}
@@ -102,7 +103,6 @@ const UserDetailPage = () => {
               <PhotoCard
                 photo={p}
                 onOpen={() => setSelected(p)}
-                badge={<StatusTag status={p.status} variant="glass" />}
                 // Screening: remove just this photograph; the contestant and their other entries stay.
                 actions={[<AdminDeletePhotoButton key="delete" photo={p} variant="text" onDeleted={afterDelete} />]}
               />
@@ -115,11 +115,6 @@ const UserDetailPage = () => {
         open={!!selected}
         photo={selected}
         onClose={() => setSelected(null)}
-        // A review returns the photo as the Photographs list sees it (blind while judging is), so keep this
-        // page's full details and take only the curation fields from it.
-        onReviewed={(p) =>
-          setSelected((s) => (s && s.id === p.id ? { ...s, status: p.status, reviewNotes: p.reviewNotes, reviewedAt: p.reviewedAt } : s))
-        }
         onDeleted={afterDelete}
       />
     </>

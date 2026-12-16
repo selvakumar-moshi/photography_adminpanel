@@ -131,6 +131,9 @@ export const getAppTheme = (mode: ThemeMode): ThemeConfig => {
         headerColor: p.textMuted,
         headerSplitColor: "transparent",
         rowHoverBg: p.surface2,
+        // Derived from the near-black primary these would be dark grey and hide the row text: use a light accent tint.
+        rowSelectedBg: dark ? "rgba(214, 173, 92, 0.12)" : "rgba(185, 138, 55, 0.10)",
+        rowSelectedHoverBg: dark ? "rgba(214, 173, 92, 0.18)" : "rgba(185, 138, 55, 0.16)",
         borderColor: p.border,
         cellPaddingBlock: 16,
       },

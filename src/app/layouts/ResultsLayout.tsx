@@ -6,9 +6,9 @@ import AppLayout from "../../components/layout/AppLayout";
 import PublicLayout from "../../components/layout/PublicLayout";
 
 /**
- * Results: inside the app shell for signed-in Admin and Jury, the public shell when signed out.
- * Signed-in contestants are sent to their own landing page: DJMPC 2027 results reach contestants
- * by email and phone, not through the contestant dashboard.
+ * Results: inside the app shell for a signed-in Admin, the public shell when signed out.
+ * Signed-in contestants, Process Admins and Jury members are sent to their own landing page: DJMPC 2027 results
+ * reach contestants by email and phone, the Process Admin only screens photographs and the Jury only scores.
  */
 const ResultsLayout = () => {
   const auth = useAppSelector((s) => s.auth);

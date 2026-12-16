@@ -9,8 +9,17 @@ export const LOGO_URL = `${import.meta.env.BASE_URL}djmpc-logo.png`;
 export const ROLES = {
   User: "User",
   Admin: "Admin",
+  ProcessAdmin: "ProcessAdmin",
   Jury: "Jury",
 } as const satisfies Record<UserRole, UserRole>;
+
+/** How roles are named on screen. */
+export const ROLE_LABELS: Record<UserRole, string> = {
+  User: "Participant",
+  Admin: "Admin",
+  ProcessAdmin: "Process Admin",
+  Jury: "Jury",
+};
 
 /**
  * DJMPC 2027 competition themes, in display order. The values ("Wildlife", "Nature", "AerialView") are what
@@ -42,19 +51,36 @@ export const THEME_DESCRIPTIONS: Record<PhotoTheme, string> = {
   AerialView: "The world seen from above",
 };
 
+/** Award-wise filter (uses the photograph's existing "has award" flag; no separate award categories). */
+export const AWARD_FILTER_OPTIONS = [
+  { label: "With award", value: "true" },
+  { label: "Without award", value: "false" },
+];
+
 export const STATUS_COLORS: Record<PhotoStatus, string> = {
   Pending: "#8a8577",
   Selected: "#2f7d5b",
   Rejected: "#b42318",
 };
 
-export const GENDER_OPTIONS: { label: string; value: Gender }[] = [
+/**
+ * The only genders offered anywhere in DJMPC (registration, profile, Admin filters). The backend accepts only these.
+ * Records saved before this rule may still hold "Other" or "PreferNotToSay": they are kept and shown as legacy values.
+ */
+export const GENDER_OPTIONS: { label: string; value: RegistrationGender }[] = [
   { label: "Male", value: "Male" },
   { label: "Female", value: "Female" },
-  { label: "Other", value: "Other" },
-  { label: "Prefer not to say", value: "PreferNotToSay" },
   { label: "Non-binary", value: "NonBinary" },
 ];
+
+const LEGACY_GENDER_LABELS: Partial<Record<Gender, string>> = {
+  Other: "Other (legacy)",
+  PreferNotToSay: "Prefer not to say (legacy)",
+};
+
+/** Display label of a stored gender ("NonBinary" → "Non-binary"); "—" when not given. */
+export const genderLabel = (g?: Gender | null): string =>
+  !g ? "—" : (GENDER_OPTIONS.find((o) => o.value === g)?.label ?? LEGACY_GENDER_LABELS[g] ?? g);
 
 /** Contestant registration form rules — must match backend RegistrationRules / RegisterRequest. */
 export const REGISTRATION = {
@@ -65,11 +91,7 @@ export const REGISTRATION = {
   passwordMismatchMessage: "Password do not match.",
   minimumAge: 18,
   salutations: ["Mr.", "Ms.", "Dr.", "Prof."] as Salutation[],
-  genders: [
-    { label: "Male", value: "Male" },
-    { label: "Female", value: "Female" },
-    { label: "Non-binary", value: "NonBinary" },
-  ] as { label: string; value: RegistrationGender }[],
+  genders: GENDER_OPTIONS,
   photographicHonours: ["AFIP", "EFIP", "FFIP", "AFIAP", "EFIAP", "EFIAP-B", "EFIAP-S", "EFIAP-G"],
   maxHonours: 3,
   max: {
@@ -83,8 +105,6 @@ export const REGISTRATION = {
     password: 15,
   },
   passwordMinLength: 8,
-  /** Letters/digits with optional inner spaces or hyphens, 3–12 characters. */
-  zipcode: /^[A-Za-z0-9](?:[A-Za-z0-9 -]{1,10})[A-Za-z0-9]$/,
 } as const;
 
 

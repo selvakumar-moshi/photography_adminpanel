@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Drawer, Dropdown } from "antd";
 import { CloseOutlined, DownOutlined, KeyOutlined, LogoutOutlined, MenuOutlined } from "@ant-design/icons";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -19,7 +19,9 @@ const roleLabel = (user: UserProfile | null) =>
 
 /**
  * Signed-in shell: a slim glass top bar (brand · navigation · theme · account) over a centred,
- * airy content column. Navigation collapses into a drawer below 992px.
+ * airy content column. Navigation collapses into a drawer below 992px, and also on wider screens
+ * whenever its links do not fit beside the brand and the theme / account controls (so no link is
+ * ever covered by them).
  */
 const AppLayout = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -32,6 +34,38 @@ const AppLayout = () => {
     () => (user ? MENU_BY_ROLE[user.role].filter((m) => ValidatePermission.canAccess(m.key, user)) : []),
     [user]
   );
+
+  // Collapse the links into the drawer when they would not fit in the bar.
+  const barRef = useRef<HTMLDivElement>(null);
+  const brandRef = useRef<HTMLAnchorElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const bar = barRef.current, brand = brandRef.current, nav = navRef.current, actions = actionsRef.current;
+    if (!bar || !brand || !nav || !actions) return;
+    const measure = () => {
+      const links = [...nav.children] as HTMLElement[];
+      // Below 992px the CSS hides the links (nothing to measure) and always uses the drawer.
+      if (links.length === 0 || links[0].offsetWidth === 0) return setCompact(false);
+      const barStyle = getComputedStyle(bar);
+      const barGap = parseFloat(barStyle.columnGap) || 0;
+      const linkGap = parseFloat(getComputedStyle(nav).columnGap) || 0;
+      const needed = links.reduce((w, l) => w + l.offsetWidth, 0) + linkGap * (links.length - 1);
+      const available =
+        bar.clientWidth -
+        parseFloat(barStyle.paddingLeft) -
+        parseFloat(barStyle.paddingRight) -
+        brand.offsetWidth -
+        actions.offsetWidth -
+        2 * barGap;
+      setCompact(needed > available);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    [bar, brand, actions, ...nav.children].forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [items]);
 
   // Close the mobile drawer whenever the route changes.
   const [lastPath, setLastPath] = useState(location.pathname);
@@ -63,8 +97,9 @@ const AppLayout = () => {
 
   return (
     <div className="app-layout">
-      <header className="topbar">
-        <div className="topbar-inner">
+      {/* Dense: a long menu (Admin) drops the link icons so every item fits beside the controls. */}
+      <header className={`topbar${items.length > 5 ? " topbar-dense" : ""}${compact ? " topbar-compact" : ""}`}>
+        <div className="topbar-inner" ref={barRef}>
           <Button
             type="text"
             className="topbar-burger"
@@ -72,15 +107,15 @@ const AppLayout = () => {
             onClick={() => setDrawerOpen(true)}
             aria-label="Open navigation"
           />
-          <NavLink to={items[0]?.key ?? "/"} className="topbar-brand" aria-label="Home">
+          <NavLink to={items[0]?.key ?? "/"} className="topbar-brand" aria-label="Home" ref={brandRef}>
             <BrandMark size={34} tone="auto" />
           </NavLink>
 
-          <nav className="topnav" aria-label="Main">
+          <nav className="topnav" aria-label="Main" ref={navRef} aria-hidden={compact || undefined}>
             {navLinks("topnav-link")}
           </nav>
 
-          <div className="topbar-actions">
+          <div className="topbar-actions" ref={actionsRef}>
             <ThemeToggle />
             <Dropdown
               trigger={["click"]}

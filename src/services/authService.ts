@@ -9,10 +9,15 @@ import type {
   ForgotPasswordRequest,
   LoginRequest,
   RegisterRequest,
+  RegistrationWindow,
   ResetPasswordRequest,
 } from "./types";
 
 export const authService = {
+  /** Public: contestant registration/login period set by Admin, and whether it is open today. */
+  getRegistrationWindow: async () =>
+    unwrap(await Super_Sales.get<ApiResponse<RegistrationWindow>>("/auth/registration-window")),
+
   login: async (body: LoginRequest) =>
     unwrap(await Super_Sales.post<ApiResponse<AuthResponse>>("/auth/login", body)),
 

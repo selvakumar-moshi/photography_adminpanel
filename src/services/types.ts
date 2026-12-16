@@ -1,6 +1,7 @@
 /* Types mirror the backend DTOs (JSON is camelCase, enums are strings). */
 
-export type UserRole = "User" | "Admin" | "Jury";
+/** ProcessAdmin screens photographs (select / reject / finalize); Admin manages users and photographs. */
+export type UserRole = "User" | "Admin" | "ProcessAdmin" | "Jury";
 export type PhotoTheme = "Nature" | "Wildlife" | "AerialView";
 export type PhotoStatus = "Pending" | "Selected" | "Rejected";
 export type Gender = "Male" | "Female" | "Other" | "PreferNotToSay" | "NonBinary";
@@ -149,6 +150,9 @@ export interface UserDashboard {
   maxPhotos: number;
   remainingUploads: number;
   requiresInitialPhotoUpload: boolean;
+  /** New photographs can be uploaded today (registration period open); the 12-photograph limit is checked separately. */
+  uploadOpen: boolean;
+  /** Existing photographs can be edited or deleted (submission window). */
   submissionOpen: boolean;
   submissionDeadline?: string | null;
   photos: Photo[];
@@ -193,6 +197,8 @@ export interface PhotoFormValues {
 // ── Admin ──────────────────────────────────────────────
 
 export interface AdminUser extends UserProfile {
+  /** Contest age: completed years on the edition's age reference date (30 June 2027), as on the Participants page. */
+  contestAge?: number | null;
   isActive: boolean;
   photoCount: number;
   lastLoginAt?: string | null;
@@ -200,21 +206,29 @@ export interface AdminUser extends UserProfile {
 }
 
 /**
- * A photograph as Admin sees it. While judging is blind (`identityRevealed` false) only the entry code,
- * the metadata-free judging image and curation fields are sent; the rest is null until every jury has submitted.
+ * A photograph as Admin / Process Admin see it. While judging is blind (`identityRevealed` false) only the entry code
+ * and the metadata-free judging image are sent; the rest is null until every jury has submitted.
+ * The screening fields are sent to the Process Admin only (always null for Admin).
  */
 export interface AdminPhoto {
   id: string;
   entryCode?: string | null;
   theme: PhotoTheme;
-  status: PhotoStatus;
   hasAward: boolean;
-  /** Judging copy (metadata removed); empty while it is still being prepared. */
+  /** Judging copy (metadata removed); empty while it is still being prepared. Opened in popups only. */
   imageUrl: string;
+  /** Small gallery thumbnail; the judging copy while the photograph has no thumbnail yet. */
+  thumbnailUrl?: string | null;
   fileSizeBytes: number;
+  identityRevealed: boolean;
+  // Screening (Process Admin only)
+  status?: PhotoStatus | null;
+  /** As stored: 1 = Selected, 0 = Rejected, null = Pending. */
+  selectionStatus?: 0 | 1 | null;
+  selectionFinalized?: boolean | null;
+  selectionFinalizedAt?: string | null;
   reviewedAt?: string | null;
   reviewNotes?: string | null;
-  identityRevealed: boolean;
   // Only after identities are revealed
   title?: string | null;
   description?: string | null;
@@ -238,19 +252,132 @@ export interface AdminUserDetail {
   photosHidden: boolean;
 }
 
+/** Admin Participants page / CSV export filters (all optional, combinable). Dates are "YYYY-MM-DD". */
+export interface ParticipantFilter extends PagedQuery {
+  registeredFrom?: string;
+  registeredTo?: string;
+  country?: string;
+  state?: string;
+  gender?: RegistrationGender;
+  /** Contest age (completed years on the age reference date). */
+  age?: number;
+}
+
+export interface Participant {
+  id: string;
+  contestantNumber?: string | null;
+  fullName: string;
+  country?: string | null;
+  state?: string | null;
+  /** Address and city. */
+  address?: string | null;
+  pincode?: string | null;
+  email: string;
+  isdCode?: string | null;
+  mobileNumber?: string | null;
+  photographyClub?: string | null;
+  gender?: Gender | null;
+  dateOfBirth?: string | null;
+  /** Contest age: completed years on `ageReferenceDate`. */
+  age?: number | null;
+  isActive: boolean;
+  registeredAt: string;
+}
+
+export interface ParticipantList extends PagedResult<Participant> {
+  ageReferenceDate: string;
+}
+
+export interface ParticipantFilterOptions {
+  countries: string[];
+  states: string[];
+  /** Contest ages present among participants, ascending (Age dropdown). */
+  ages: number[];
+  ageReferenceDate: string;
+}
+
+/** Admin Photographs Final page: paging only (always every finalized Selected photograph). */
+export type FinalPhotographQuery = PagedQuery;
+
+/** A finalized Selected photograph (forwarded to the jury) with its contestant. */
+export interface FinalPhotograph {
+  /** Position in the full list sorted by participant name (continues across pages). */
+  serialNumber: number;
+  id: string;
+  entryCode?: string | null;
+  userId: string;
+  contestantNumber?: string | null;
+  /** Empty if the contestant account no longer exists. */
+  fullName: string;
+  /** Contestant's country. */
+  country?: string | null;
+  theme: PhotoTheme;
+  themeLabel: string;
+  /** Converted image name: the generated entry code, e.g. "AV-27-6TFN6". */
+  imageName: string;
+  title: string;
+  location: string;
+  /** Country where the photograph was taken. */
+  locationCountry: string;
+  description?: string | null;
+  hasAward: boolean;
+  awardDetails?: string | null;
+  cameraModel?: string | null;
+}
+
 export interface UserFilter extends PagedQuery {
   search?: string;
   role?: UserRole;
   isActive?: boolean;
 }
 
+/** Admin photograph filters: theme and award (no screening status: that is the Process Admin's). */
 export interface PhotoFilter extends PagedQuery {
   theme?: PhotoTheme;
-  status?: PhotoStatus;
   search?: string;
   userId?: string;
   country?: string;
   hasAward?: boolean;
+}
+
+export interface BulkSetUserActiveRequest {
+  userIds: string[];
+  isActive: boolean;
+}
+
+export interface BulkSetUserActiveResult {
+  updated: number;
+  unchanged: number;
+  skipped: string[];
+}
+
+// ── Process Admin (screening) ──────────────────────────
+
+export interface ScreeningFilter extends PhotoFilter {
+  status?: PhotoStatus;
+  finalized?: boolean;
+}
+
+export interface ScreeningSummary {
+  total: number;
+  pending: number;
+  selected: number;
+  rejected: number;
+  /** Selected / Rejected decisions not finalized yet. */
+  awaitingFinalization: number;
+  /** Current selection batch = every photograph not finalized yet (all themes, ignores filters). */
+  batchSize: number;
+  /** Photographs of the batch still Pending: Finalize Selection is refused until this is 0. */
+  batchPending: number;
+  /** Finalized Selected: what the jury evaluates. */
+  forwardedToJury: number;
+  finalizedRejected: number;
+  lastFinalizedAt?: string | null;
+  /** Select / Reject / Finalize refused: jury evaluation has opened, or the selection period is off / not started / closed. */
+  locked: boolean;
+  /** Why it is locked (shown to the Process Admin); null when unlocked. */
+  lockMessage?: string | null;
+  selectionStatus: PhaseWindowStatus;
 }
 
 export interface ReviewPhotoRequest {
@@ -258,19 +385,12 @@ export interface ReviewPhotoRequest {
   notes?: string;
 }
 
-export interface BulkReviewRequest {
-  photoIds: string[];
-  status: PhotoStatus;
-}
-
-export interface BulkReviewResult {
-  updated: number;
-  notFound: string[];
-}
-
 export interface FinalizeSelectionResult {
-  theme?: PhotoTheme | null;
-  pendingMarkedRejected: number;
+  batchId: string;
+  finalizedAt: string;
+  selectedFinalized: number;
+  rejectedFinalized: number;
+  pendingRemaining: number;
 }
 
 export interface DeletePhotoResult {
@@ -282,46 +402,69 @@ export interface CreateStaffRequest {
   fullName: string;
   email: string;
   password: string;
-  role: "Admin" | "Jury";
+  role: "Admin" | "ProcessAdmin" | "Jury";
   juryNumber?: number;
 }
 
+/** Submissions per category (Admin dashboard; no screening counts). */
 export interface ThemeStats {
   theme: PhotoTheme;
   totalSubmissions: number;
-  selected: number;
-  rejected: number;
-  pending: number;
-  selectionLimit?: number | null;
+  withAward: number;
 }
 
 export interface ContestSettings {
   submissionOpen: boolean;
   submissionWindowOpenNow: boolean;
-  submissionDeadline?: string | null;
   juryEvaluationOpen: boolean;
   juryEvaluationOpenedAt?: string | null;
   resultsPublished: boolean;
   resultsPublishedAt?: string | null;
   maxScore: number;
   winnersPerTheme: number;
-  selectionLimits: Partial<Record<PhotoTheme, number>>;
+  /** Contestant registration/login period: calendar dates "YYYY-MM-DD", both inclusive; null = no limit. */
+  registrationStartDate?: string | null;
+  registrationClosingDate?: string | null;
+  registrationStatus: RegistrationWindowStatus;
+  /** Process Admin photo selection period (switch + inclusive dates). */
+  selectionOpen: boolean;
+  selectionStartDate?: string | null;
+  selectionClosingDate?: string | null;
+  selectionStatus: PhaseWindowStatus;
+  /** Jury evaluation submission period (inclusive dates only). */
+  jurySubmissionStartDate?: string | null;
+  jurySubmissionClosingDate?: string | null;
+  jurySubmissionStatus: PhaseWindowStatus;
 }
 
+/** "Submissions open", the score scale and winners per theme are no longer edited here; the backend keeps their stored values. */
 export interface UpdateContestSettingsRequest {
-  submissionOpen: boolean;
-  submissionDeadline?: string | null;
-  maxScore: number;
-  winnersPerTheme: number;
-  selectionLimits?: Partial<Record<PhotoTheme, number>>;
+  registrationStartDate: string | null;
+  registrationClosingDate: string | null;
+  selectionOpen: boolean;
+  selectionStartDate: string | null;
+  selectionClosingDate: string | null;
+  jurySubmissionStartDate: string | null;
+  jurySubmissionClosingDate: string | null;
+}
+
+export type RegistrationWindowStatus = "NotStarted" | "Open" | "Closed";
+
+/** A phase Admin can also switch off: Disabled overrides the dates. */
+export type PhaseWindowStatus = "Disabled" | "NotStarted" | "Open" | "Closed";
+
+/** GET /auth/registration-window (public): the period set in Admin → Settings and whether it is open today. */
+export interface RegistrationWindow {
+  status: RegistrationWindowStatus;
+  startDate?: string | null;
+  closingDate?: string | null;
+  /** "Registration has not started yet." / "Registration is now closed."; null while open. */
+  message?: string | null;
 }
 
 export interface AdminDashboard {
   totalParticipants: number;
   totalSubmissions: number;
-  totalSelected: number;
-  totalRejected: number;
-  totalPending: number;
   themes: ThemeStats[];
   settings: ContestSettings;
 }
@@ -355,6 +498,8 @@ export interface PhotoScoreSummary {
   entryCode?: string | null;
   theme: PhotoTheme;
   imageUrl: string;
+  /** Small thumbnail for the rankings table (falls back to imageUrl). */
+  thumbnailUrl?: string | null;
   /** False until every jury has submitted; the identity fields below are null until then. */
   identityRevealed: boolean;
   title?: string | null;
@@ -391,7 +536,10 @@ export interface JuryPhoto {
   photoId: string;
   entryCode: string;
   theme: PhotoTheme;
+  /** Full-quality judging copy: the scoring popup only. */
   imageUrl: string;
+  /** Small gallery thumbnail (falls back to imageUrl). */
+  thumbnailUrl?: string | null;
   myScore?: number | null;
   myComments?: string | null;
   scoredAt?: string | null;
@@ -419,7 +567,10 @@ export interface JuryProgress {
   scoredPhotos: number;
   remaining: number;
   maxScore: number;
+  /** Viewing, scoring and final submission allowed now (jury evaluation opened + submission period on and current). */
   evaluationOpen: boolean;
+  /** Why not, when evaluationOpen is false. */
+  evaluationMessage?: string | null;
   isFinalSubmitted: boolean;
   finalSubmittedAt?: string | null;
   themes: ThemeProgress[];
