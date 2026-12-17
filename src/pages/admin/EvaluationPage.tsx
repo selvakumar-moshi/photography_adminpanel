@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { App, Button, Card, Col, Flex, Popconfirm, Progress, Row, Select, Spin, Table, Tabs, Tooltip } from "antd";
+import { Alert, App, Button, Card, Col, Flex, Popconfirm, Progress, Row, Select, Spin, Table, Tabs, Tooltip } from "antd";
 import { CheckCircleFilled, DownloadOutlined, EyeInvisibleOutlined, LockOutlined, ReloadOutlined, SendOutlined, StopOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import RankBadge from "../../components/common/RankBadge";
@@ -169,7 +169,20 @@ const EvaluationPage = () => {
               <>
                 <p className="muted-text" style={{ marginTop: 0 }}>
                   Scores appear here once a jury member submits the final evaluation; marks still being worked on are not shown.
+                  Each jury member's scores appear as soon as that member submits, independently of the others.
                 </p>
+                {juries.some((j) => j.assigned && !j.isFinalSubmitted) && (
+                  <Alert
+                    type="info"
+                    showIcon
+                    style={{ marginBottom: 16 }}
+                    title="Waiting for final submission"
+                    description={juries
+                      .filter((j) => j.assigned && !j.isFinalSubmitted)
+                      .map((j) => `Jury ${j.juryNumber}: ${j.scoredCount} of ${j.totalToScore} marked (temporary, not yet submitted)`)
+                      .join(" · ")}
+                  />
+                )}
                 <Flex gap={12} wrap style={{ marginBottom: 16 }}>
                   <ThemeSelect allowClear placeholder="All themes" style={{ width: 160 }} onChange={(theme) => setScoreFilter((f) => ({ ...f, theme, page: 1 }))} />
                   <Select<number | undefined>

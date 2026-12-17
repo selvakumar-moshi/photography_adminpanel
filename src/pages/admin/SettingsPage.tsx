@@ -11,16 +11,24 @@ import { showApiError } from "../../utils/apiError";
 
 const DATE_VALUE = "YYYY-MM-DD";
 const DATE_DISPLAY = "DD MMM YYYY";
-const REGISTRATION_STATUS_LABELS: Record<RegistrationWindowStatus, string> = {
-  NotStarted: "not started yet",
+// Today's effective status: the Open / Closed control first, then the dates.
+const STATUS_LABELS: Record<RegistrationWindowStatus | PhaseWindowStatus, string> = {
+  Disabled: "closed by Admin",
+  NotStarted: "not started yet (before the start date)",
   Open: "open",
-  Closed: "closed",
+  Closed: "closed (after the closing date)",
 };
-const PHASE_STATUS_LABELS: Record<PhaseWindowStatus, string> = {
-  Disabled: "disabled",
-  NotStarted: "not started yet",
-  Open: "open",
-  Closed: "closed",
+
+/** Admin's manual Open / Closed control of one process: green when Open, red when Closed. */
+const OpenClosedSwitch = ({ name, label }: { name: "registrationOpen" | "selectionOpen" | "jurySubmissionOpen"; label: string }) => (
+  <Form.Item name={name} label={label} valuePropName="checked" extra="Closed blocks this process whatever the dates. Click Save Settings to apply.">
+    <Switch className="open-closed-switch" checkedChildren="Open" unCheckedChildren="Closed" />
+  </Form.Item>
+);
+
+const StatusToday = ({ status }: { status?: RegistrationWindowStatus | PhaseWindowStatus }) => {
+  const s = status ?? "Open";
+  return <strong className={s === "Open" ? "status-text-open" : "status-text-closed"}>{STATUS_LABELS[s]}</strong>;
 };
 
 type DateField =
@@ -32,7 +40,9 @@ type DateField =
   | "jurySubmissionClosingDate";
 
 interface SettingsForm extends Partial<Record<DateField, Dayjs | null>> {
+  registrationOpen: boolean;
   selectionOpen: boolean;
+  jurySubmissionOpen: boolean;
 }
 
 const toDay = (v?: string | null) => (v ? dayjs(v) : null);
@@ -96,9 +106,11 @@ const SettingsPage = () => {
     form.setFieldsValue({
       registrationStartDate: toDay(settings.registrationStartDate),
       registrationClosingDate: toDay(settings.registrationClosingDate),
+      registrationOpen: settings.registrationOpen ?? true,
       selectionOpen: settings.selectionOpen,
       selectionStartDate: toDay(settings.selectionStartDate),
       selectionClosingDate: toDay(settings.selectionClosingDate),
+      jurySubmissionOpen: settings.jurySubmissionOpen ?? true,
       jurySubmissionStartDate: toDay(settings.jurySubmissionStartDate),
       jurySubmissionClosingDate: toDay(settings.jurySubmissionClosingDate),
     });
@@ -110,9 +122,11 @@ const SettingsPage = () => {
         updateSettings({
           registrationStartDate: toValue(values.registrationStartDate),
           registrationClosingDate: toValue(values.registrationClosingDate),
+          registrationOpen: values.registrationOpen,
           selectionOpen: values.selectionOpen,
           selectionStartDate: toValue(values.selectionStartDate),
           selectionClosingDate: toValue(values.selectionClosingDate),
+          jurySubmissionOpen: values.jurySubmissionOpen,
           jurySubmissionStartDate: toValue(values.jurySubmissionStartDate),
           jurySubmissionClosingDate: toValue(values.jurySubmissionClosingDate),
         })
@@ -139,6 +153,9 @@ const SettingsPage = () => {
             Contestant registration &amp; login
           </Divider>
           <Row gutter={16}>
+            <Col xs={24}>
+              <OpenClosedSwitch name="registrationOpen" label="Contestant Registration & Login" />
+            </Col>
             <PhaseDates
               start="registrationStartDate"
               closing="registrationClosingDate"
@@ -148,15 +165,18 @@ const SettingsPage = () => {
             />
           </Row>
           <p className="muted-text" style={{ marginTop: -8, marginBottom: 20 }}>
-            Contestants can register, sign in, upload, edit and delete their photographs (until the Process Admin reviews
-            them) and edit their profile from the start date through the closing date (both days included, contest time
-            zone). Admin, Process Admin and Jury sign-in is not affected. Status today:{" "}
-            <strong>{REGISTRATION_STATUS_LABELS[settings?.registrationStatus ?? "Open"]}</strong>.
+            While Open, contestants can register, sign in, upload, edit and delete their photographs (until the Process
+            Admin reviews them) and edit their profile from the start date through the closing date (both days included,
+            contest time zone). Admin, Process Admin and Jury sign-in is not affected. Status today:{" "}
+            <StatusToday status={settings?.registrationStatus} />.
           </p>
 
           {/* 2. Process Admin photo selection */}
           <Divider titlePlacement="start">Process Admin photo selection</Divider>
           <Row gutter={16}>
+            <Col xs={24}>
+              <OpenClosedSwitch name="selectionOpen" label="Process Admin Photo Selection" />
+            </Col>
             <PhaseDates
               start="selectionStartDate"
               closing="selectionClosingDate"
@@ -164,21 +184,19 @@ const SettingsPage = () => {
               closingLabel="Selection Closing Date"
               phase="selection"
             />
-            <Col xs={24} md={12}>
-              <Form.Item name="selectionOpen" label="Selection Open" valuePropName="checked">
-                <Switch checkedChildren="Enabled" unCheckedChildren="Disabled" />
-              </Form.Item>
-            </Col>
           </Row>
           <p className="muted-text" style={{ marginTop: -8, marginBottom: 20 }}>
-            The Process Admin can select, reject and finalize only while selection is enabled and today is within these dates
+            The Process Admin can select, reject and finalize only while selection is Open and today is within these dates
             (both days included), also while jury evaluation is in progress. Status today:{" "}
-            <strong>{PHASE_STATUS_LABELS[settings?.selectionStatus ?? "Open"]}</strong>.
+            <StatusToday status={settings?.selectionStatus} />.
           </p>
 
           {/* 3. Jury evaluation submission */}
           <Divider titlePlacement="start">Jury evaluation submission</Divider>
           <Row gutter={16}>
+            <Col xs={24}>
+              <OpenClosedSwitch name="jurySubmissionOpen" label="Jury Evaluation Submission" />
+            </Col>
             <PhaseDates
               start="jurySubmissionStartDate"
               closing="jurySubmissionClosingDate"
@@ -188,9 +206,9 @@ const SettingsPage = () => {
             />
           </Row>
           <p className="muted-text" style={{ marginTop: -8, marginBottom: 20 }}>
-            Jury members can view, score and submit only finalized Selected photographs, and only while today is within
-            these dates (both days included). Status today:{" "}
-            <strong>{PHASE_STATUS_LABELS[settings?.jurySubmissionStatus ?? "Open"]}</strong>
+            Jury members can view, score and submit only finalized Selected photographs, and only while this is Open and
+            today is within these dates (both days included). Status today:{" "}
+            <StatusToday status={settings?.jurySubmissionStatus} />
             {settings && !settings.juryEvaluationOpen ? " — jury evaluation must also be opened from the Overview page." : "."}
           </p>
 

@@ -425,13 +425,16 @@ export interface ContestSettings {
   /** Contestant registration/login period: calendar dates "YYYY-MM-DD", both inclusive; null = no limit. */
   registrationStartDate?: string | null;
   registrationClosingDate?: string | null;
+  /** Admin's Open / Closed control for registration and contestant login (Closed overrides the dates). */
+  registrationOpen: boolean;
   registrationStatus: RegistrationWindowStatus;
   /** Process Admin photo selection period (switch + inclusive dates). */
   selectionOpen: boolean;
   selectionStartDate?: string | null;
   selectionClosingDate?: string | null;
   selectionStatus: PhaseWindowStatus;
-  /** Jury evaluation submission period (inclusive dates only). */
+  /** Jury evaluation submission period (Open / Closed control + inclusive dates). */
+  jurySubmissionOpen: boolean;
   jurySubmissionStartDate?: string | null;
   jurySubmissionClosingDate?: string | null;
   jurySubmissionStatus: PhaseWindowStatus;
@@ -441,14 +444,17 @@ export interface ContestSettings {
 export interface UpdateContestSettingsRequest {
   registrationStartDate: string | null;
   registrationClosingDate: string | null;
+  registrationOpen: boolean;
   selectionOpen: boolean;
   selectionStartDate: string | null;
   selectionClosingDate: string | null;
+  jurySubmissionOpen: boolean;
   jurySubmissionStartDate: string | null;
   jurySubmissionClosingDate: string | null;
 }
 
-export type RegistrationWindowStatus = "NotStarted" | "Open" | "Closed";
+/** Disabled = closed by Admin's Open / Closed control, whatever the dates. */
+export type RegistrationWindowStatus = "Disabled" | "NotStarted" | "Open" | "Closed";
 
 /** A phase Admin can also switch off: Disabled overrides the dates. */
 export type PhaseWindowStatus = "Disabled" | "NotStarted" | "Open" | "Closed";

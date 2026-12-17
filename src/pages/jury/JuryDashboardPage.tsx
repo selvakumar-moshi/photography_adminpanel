@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, App, Button, Card, Col, Progress, Row } from "antd";
 import { ArrowRightOutlined, LockOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +10,7 @@ import { THEME_COLORS, THEME_LABELS } from "../../constants/app";
 import { ROUTES } from "../../constants/routes";
 import { formatDateTime } from "../../utils/format";
 import { showApiError } from "../../utils/apiError";
+import JurySubmitPanel from "./JurySubmitPanel";
 
 const JuryDashboardPage = () => {
   const { message } = App.useApp();
@@ -18,15 +19,31 @@ const JuryDashboardPage = () => {
   const progress = useAppSelector((s) => s.jury.progress);
   const loading = useAppSelector((s) => s.jury.loading.progress);
   const firstName = useAppSelector((s) => s.auth.user?.fullName?.split(" ")[0]);
+  const [progressError, setProgressError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    dispatch(fetchJuryProgress()).unwrap().catch(showApiError(message));
+    dispatch(fetchJuryProgress())
+      .unwrap()
+      .then(
+        () => setProgressError(null),
+        (err) => {
+          setProgressError(String(err));
+          showApiError(message)(err);
+        },
+      );
   }, [dispatch, message]);
 
   useEffect(load, [load]);
 
   if (!progress && loading) return <FullPageLoader />;
-  if (!progress) return null;
+  // A failed load is shown with Retry (never a blank page).
+  if (!progress)
+    return (
+      <>
+        <PageHeader eyebrow="Jury Room" title={firstName ? `Welcome, ${firstName}` : "Jury room"} />
+        <JurySubmitPanel progress={null} progressError={progressError} onRetry={load} />
+      </>
+    );
 
   const percent = progress.totalPhotos ? Math.round((progress.scoredPhotos / progress.totalPhotos) * 100) : 0;
 
@@ -56,6 +73,13 @@ const JuryDashboardPage = () => {
         />
       )}
 
+      <JurySubmitPanel
+        progress={progress}
+        progressError={progressError}
+        onRetry={load}
+        onShowUnmarked={() => navigate(ROUTES.juryEvaluate)}
+      />
+
       <Row gutter={[20, 20]} className="section">
         <Col xs={24} lg={10}>
           <Card variant="borderless" className="jury-hero">
@@ -76,7 +100,13 @@ const JuryDashboardPage = () => {
             <div className="jury-hero-text">
               <div className="eyebrow eyebrow-accent">Your progress</div>
               <h3>{progress.remaining ? `${progress.remaining} photograph${progress.remaining === 1 ? "" : "s"} to go` : "All photographs scored"}</h3>
-              <p>{progress.remaining ? "Pick up where you left off — unscored work is shown first." : "Review your scores, then submit your final evaluation on the Evaluate page."}</p>
+              <p>
+                {progress.isFinalSubmitted
+                  ? "Your final evaluation is submitted and locked. You can still view your marks."
+                  : progress.remaining
+                    ? "Pick up where you left off — unscored work is shown first."
+                    : "Review your scores if needed, then click Submit Final Evaluation."}
+              </p>
               <Button
                 type="primary"
                 size="large"

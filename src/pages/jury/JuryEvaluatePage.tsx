@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, App, Button, Col, Empty, Flex, Pagination, Progress, Row, Segmented, Spin, Tooltip } from "antd";
+import { Alert, App, Col, Empty, Flex, Pagination, Row, Segmented, Spin } from "antd";
 import { CheckCircleFilled, CheckCircleOutlined, LockOutlined } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import ThemeSelect from "../../components/common/ThemeSelect";
 import PhotoCard from "../../components/photo/PhotoCard";
 import { preloadImage } from "../../components/photo/photoImages";
 import ScoreModal from "./ScoreModal";
+import JurySubmitPanel from "./JurySubmitPanel";
 import { Pill } from "../../components/common/Tags";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { fetchJuryPhotos, fetchJuryProgress, submitFinalEvaluation } from "../../app/slices/jurySlice";
-import { formatDateTime, formatScore } from "../../utils/format";
+import { formatScore } from "../../utils/format";
 import type { JuryPhoto, JuryPhotoFilter } from "../../services/types";
 import { showApiError } from "../../utils/apiError";
 import { juryService } from "../../services/juryService";
@@ -22,7 +23,6 @@ const JuryEvaluatePage = () => {
   const photos = useAppSelector((s) => s.jury.photos);
   const progress = useAppSelector((s) => s.jury.progress);
   const loading = useAppSelector((s) => s.jury.loading.photos);
-  const saving = useAppSelector((s) => s.jury.saving);
   // Guards against a second submission while the first is still on its way (double click, Enter in the dialog).
   const submitting = useRef(false);
   const [filter, setFilter] = useState<JuryPhotoFilter>({ page: 1, pageSize: 12, scored: false });
@@ -98,7 +98,6 @@ const JuryEvaluatePage = () => {
     setFilter((f) => ({ ...f, page: 1, scored: v === "all" ? undefined : v === "scored" }));
   };
 
-  const percent = progress?.totalPhotos ? Math.round((progress.scoredPhotos / progress.totalPhotos) * 100) : 0;
   // Server count: photographs forwarded to the jury that still have no mark (draft) from this jury member.
   const remaining = progress?.remaining ?? 0;
   const canSubmit = !!progress && progress.evaluationOpen && !readOnly && progress.totalPhotos > 0 && remaining === 0;
@@ -206,66 +205,16 @@ const JuryEvaluatePage = () => {
         Final submission panel: always rendered on this page (like the Process Admin finalize area), so the
         Submit Final Evaluation button never depends on the header layout or on progress having loaded.
       */}
-      <section className={`jury-submit-panel${canSubmit ? " is-ready" : ""}`} aria-label="Final evaluation">
-        <div className="jury-submit-status">
-          {progress ? (
-            <>
-              <span>
-                <strong>{progress.scoredPhotos}</strong> of <strong>{progress.totalPhotos}</strong> photographs marked
-                {!readOnly && progress.evaluationOpen && remaining > 0 && (
-                  <>
-                    {" · "}
-                    <strong>{remaining}</strong> still to mark
-                  </>
-                )}
-              </span>
-              <Progress percent={percent} size="small" showInfo={false} style={{ maxWidth: 320, margin: 0 }} />
-              <span className="jury-submit-text">
-                {readOnly
-                  ? `Submitted on ${formatDateTime(progress.finalSubmittedAt)}. Your marks are saved and locked.`
-                  : !progress.evaluationOpen
-                    ? (progress.evaluationMessage ?? "Evaluation has not opened yet.")
-                    : canSubmit
-                      ? "All photographs are marked. Submit to save your marks permanently; until then they stay temporary."
-                      : progress.totalPhotos === 0
-                        ? "No photographs have been forwarded to the jury yet."
-                        : "Your marks are kept as temporary drafts. Mark every photograph, then submit."}
-              </span>
-            </>
-          ) : progressError ? (
-            <Alert
-              type="error"
-              showIcon
-              title="Your evaluation status could not be loaded."
-              description={progressError}
-              action={<Button size="small" onClick={loadProgress}>Retry</Button>}
-            />
-          ) : (
-            <span className="jury-submit-text">Loading your evaluation status…</span>
-          )}
-        </div>
-        {readOnly ? (
-          <Button icon={<LockOutlined />} disabled>
-            Final evaluation submitted
-          </Button>
-        ) : (
-          <Tooltip
-            title={
-              !progress
-                ? "Waiting for your evaluation status"
-                : !progress.evaluationOpen
-                  ? (progress.evaluationMessage ?? "Evaluation has not opened yet")
-                  : remaining > 0
-                    ? `${remaining} photograph${remaining === 1 ? "" : "s"} still to mark`
-                    : undefined
-            }
-          >
-            <Button type="primary" size="large" icon={<CheckCircleOutlined />} disabled={!canSubmit} loading={saving} onClick={confirmSubmit}>
-              Submit Final Evaluation
-            </Button>
-          </Tooltip>
-        )}
-      </section>
+      <JurySubmitPanel
+        progress={progress}
+        progressError={progressError}
+        onRetry={loadProgress}
+        onSubmitted={() => {
+          closePopup();
+          load();
+        }}
+        onShowUnmarked={() => changeView("unscored")}
+      />
 
       {progress && !progress.evaluationOpen && (
         <Alert
